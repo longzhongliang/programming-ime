@@ -6,7 +6,9 @@
 
 **Architecture:** A C++20/Win32 in-proc COM DLL hosts the TSF text service. Pure logic—pinyin segmentation, intent classification and the direct-commit state machine—is a testable static library; the TSF layer adapts key events and guarded edit sessions.
 
-**Tech Stack:** C++20, Win32/COM, Text Services Framework (`msctf.h`, `ctffunc.h`), CMake, Catch2, WiX Toolset, Windows SDK.
+**Tech Stack:** C++20, Win32/COM, Text Services Framework (`msctf.h`, `ctffunc.h`), CMake/CTest, a small in-tree test runner, WiX Toolset, Windows SDK.
+
+> The first build environment has no preinstalled Catch2 and should not require a network download to run core tests. The MVP therefore uses a tiny in-tree test runner; it can be replaced with Catch2 later without changing production interfaces.
 
 ---
 
