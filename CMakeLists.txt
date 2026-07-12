@@ -23,6 +23,54 @@ target_compile_options(code_first_pinyin_core
         $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -Wpedantic>
 )
 
+add_library(code_first_pinyin_tsf_guard STATIC
+    src/tsf/edit_session.cpp
+)
+
+target_include_directories(code_first_pinyin_tsf_guard
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_link_libraries(code_first_pinyin_tsf_guard PUBLIC ole32)
+
+target_compile_options(code_first_pinyin_tsf_guard
+    PRIVATE
+        $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
+        $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -Wpedantic>
+)
+
+add_library(code_first_pinyin_tsf SHARED
+    src/tsf/text_service.cpp
+    src/tsf/class_factory.cpp
+)
+
+target_link_libraries(code_first_pinyin_tsf
+    PRIVATE
+        code_first_pinyin_core
+        code_first_pinyin_tsf_guard
+        ole32
+)
+
+target_include_directories(code_first_pinyin_tsf PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+
+target_compile_definitions(code_first_pinyin_tsf PRIVATE UNICODE _UNICODE)
+
+target_compile_options(code_first_pinyin_tsf
+    PRIVATE
+        $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
+        $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -Wpedantic>
+)
+
+set_target_properties(code_first_pinyin_tsf PROPERTIES OUTPUT_NAME "CodeFirstPinyinIme")
+
+if(MSVC)
+    target_link_options(code_first_pinyin_tsf PRIVATE
+        "/EXPORT:DllGetClassObject"
+        "/EXPORT:DllCanUnloadNow"
+    )
+endif()
+
 add_executable(input_state_tests
     tests/core/input_state_tests.cpp
 )
@@ -42,3 +90,11 @@ add_test(NAME pinyin_engine_tests COMMAND pinyin_engine_tests)
 set_tests_properties(pinyin_engine_tests PROPERTIES
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
 )
+
+add_executable(guarded_replacement_tests
+    tests/tsf/guarded_replacement_tests.cpp
+)
+
+target_link_libraries(guarded_replacement_tests PRIVATE code_first_pinyin_tsf_guard)
+
+add_test(NAME guarded_replacement_tests COMMAND guarded_replacement_tests)

@@ -1,0 +1,302 @@
+#include "tsf/text_service.h"
+
+#include "core/intent_classifier.h"
+#include "tsf/edit_session.h"
+
+#include <algorithm>
+#include <string>
+#include <utility>
+
+namespace code_first_pinyin {
+
+namespace {
+
+bool IsAsciiLetter(WPARAM key) {
+    return key >= L'A' && key <= L'Z';
+}
+
+bool IsCandidateDigit(WPARAM key) {
+    return key >= L'1' && key <= L'9';
+}
+
+wchar_t LowerAscii(WPARAM key) {
+    return static_cast<wchar_t>(key - L'A' + L'a');
+}
+
+bool HasCommandModifier() {
+    return (GetKeyState(VK_CONTROL) & 0x8000) != 0 || (GetKeyState(VK_MENU) & 0x8000) != 0;
+}
+
+std::wstring Utf8ToWide(const std::string& value) {
+    if (value.empty()) {
+        return {};
+    }
+    const auto length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value.data(),
+                                            static_cast<int>(value.size()), nullptr, 0);
+    if (length <= 0) {
+        return {};
+    }
+    std::wstring result(static_cast<std::size_t>(length), L'\0');
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value.data(),
+                            static_cast<int>(value.size()), result.data(), length) != length) {
+        return {};
+    }
+    return result;
+}
+
+}  // namespace
+
+TextService::TextService() = default;
+
+TextService::~TextService() {
+    (void)Deactivate();
+}
+
+HRESULT STDMETHODCALLTYPE TextService::QueryInterface(REFIID riid, void** object) {
+    if (object == nullptr) {
+        return E_INVALIDARG;
+    }
+    *object = nullptr;
+    if (IsEqualIID(riid, IID_IUnknown) || IsEqualIID(riid, IID_ITfTextInputProcessor) ||
+        IsEqualIID(riid, IID_ITfTextInputProcessorEx)) {
+        *object = static_cast<ITfTextInputProcessorEx*>(this);
+    } else if (IsEqualIID(riid, IID_ITfKeyEventSink)) {
+        *object = static_cast<ITfKeyEventSink*>(this);
+    } else {
+        return E_NOINTERFACE;
+    }
+    AddRef();
+    return S_OK;
+}
+
+ULONG STDMETHODCALLTYPE TextService::AddRef() {
+    return ++references_;
+}
+
+ULONG STDMETHODCALLTYPE TextService::Release() {
+    const auto remaining = --references_;
+    if (remaining == 0) {
+        delete this;
+    }
+    return remaining;
+}
+
+HRESULT STDMETHODCALLTYPE TextService::Activate(ITfThreadMgr* thread_manager, TfClientId client_id) {
+    return ActivateEx(thread_manager, client_id, 0);
+}
+
+HRESULT STDMETHODCALLTYPE TextService::ActivateEx(ITfThreadMgr* thread_manager,
+                                                   TfClientId client_id,
+                                                   DWORD /* flags */) {
+    if (thread_manager == nullptr) {
+        return E_INVALIDARG;
+    }
+    (void)Deactivate();
+
+    ITfKeystrokeMgr* keystroke_manager = nullptr;
+    const auto query_result = thread_manager->QueryInterface(
+        IID_ITfKeystrokeMgr, reinterpret_cast<void**>(&keystroke_manager));
+    if (FAILED(query_result)) {
+        return query_result;
+    }
+    const auto advise_result = keystroke_manager->AdviseKeyEventSink(client_id, this, TRUE);
+    if (FAILED(advise_result)) {
+        keystroke_manager->Release();
+        return advise_result;
+    }
+
+    thread_manager_ = thread_manager;
+    thread_manager_->AddRef();
+    keystroke_manager_ = keystroke_manager;
+    client_id_ = client_id;
+    return S_OK;
+}
+
+HRESULT STDMETHODCALLTYPE TextService::Deactivate() {
+    clear_candidate_state();
+    (void)input_state_.Handle('\x1b');
+    if (keystroke_manager_ != nullptr) {
+        (void)keystroke_manager_->UnadviseKeyEventSink(client_id_);
+        keystroke_manager_->Release();
+        keystroke_manager_ = nullptr;
+    }
+    if (thread_manager_ != nullptr) {
+        thread_manager_->Release();
+        thread_manager_ = nullptr;
+    }
+    client_id_ = TF_CLIENTID_NULL;
+    return S_OK;
+}
+
+HRESULT STDMETHODCALLTYPE TextService::OnSetFocus(BOOL /* foreground */) {
+    return S_OK;
+}
+
+HRESULT STDMETHODCALLTYPE TextService::OnTestKeyDown(ITfContext* context,
+                                                      WPARAM key,
+                                                      LPARAM /* lparam */,
+                                                      BOOL* eaten) {
+    if (eaten == nullptr) {
+        return E_INVALIDARG;
+    }
+    *eaten = can_handle_key(key) && context != nullptr ? TRUE : FALSE;
+    return S_OK;
+}
+
+HRESULT STDMETHODCALLTYPE TextService::OnTestKeyUp(ITfContext* /* context */,
+                                                    WPARAM /* key */,
+                                                    LPARAM /* lparam */,
+                                                    BOOL* eaten) {
+    if (eaten == nullptr) {
+        return E_INVALIDARG;
+    }
+    *eaten = FALSE;
+    return S_OK;
+}
+
+HRESULT STDMETHODCALLTYPE TextService::OnKeyDown(ITfContext* context,
+                                                  WPARAM key,
+                                                  LPARAM /* lparam */,
+                                                  BOOL* eaten) {
+    if (eaten == nullptr) {
+        return E_INVALIDARG;
+    }
+    *eaten = FALSE;
+    if (context == nullptr || HasCommandModifier()) {
+        return S_OK;
+    }
+
+    if (IsAsciiLetter(key)) {
+        const auto letter = LowerAscii(key);
+        if (!commit_letter(context, letter)) {
+            return S_OK;
+        }
+        (void)input_state_.Handle(static_cast<char>(letter));
+        update_candidates();
+        *eaten = TRUE;
+        return S_OK;
+    }
+
+    if (key == VK_ESCAPE && input_state_.has_pending_candidates()) {
+        (void)input_state_.Handle('\x1b');
+        clear_candidate_state();
+        *eaten = TRUE;
+        return S_OK;
+    }
+
+    if (IsCandidateDigit(key) && input_state_.has_pending_candidates()) {
+        const auto index = static_cast<std::size_t>(key - L'1');
+        if (index >= candidates_.size()) {
+            return S_OK;
+        }
+        const auto expected_pinyin = input_state_.pending_letters();
+        const auto replaced = select_candidate(context, index, expected_pinyin);
+        (void)input_state_.Handle(static_cast<char>(key));
+        if (replaced) {
+            clear_candidate_state();
+            *eaten = TRUE;
+        } else {
+            // A stale range is never deleted.  The number remains an IDE key.
+            clear_candidate_state();
+        }
+        return S_OK;
+    }
+
+    // Tab, code punctuation, and all other keys retain their editor behavior.
+    (void)input_state_.Handle(static_cast<char>(key));
+    clear_candidate_state();
+    return S_OK;
+}
+
+HRESULT STDMETHODCALLTYPE TextService::OnKeyUp(ITfContext* /* context */,
+                                                WPARAM /* key */,
+                                                LPARAM /* lparam */,
+                                                BOOL* eaten) {
+    if (eaten == nullptr) {
+        return E_INVALIDARG;
+    }
+    *eaten = FALSE;
+    return S_OK;
+}
+
+HRESULT STDMETHODCALLTYPE TextService::OnPreservedKey(ITfContext* /* context */,
+                                                       REFGUID /* guid */,
+                                                       BOOL* eaten) {
+    if (eaten == nullptr) {
+        return E_INVALIDARG;
+    }
+    *eaten = FALSE;
+    return S_OK;
+}
+
+bool TextService::can_handle_key(WPARAM key) const {
+    if (HasCommandModifier()) {
+        return false;
+    }
+    if (IsAsciiLetter(key)) {
+        return true;
+    }
+    if (key == VK_ESCAPE) {
+        return input_state_.has_pending_candidates();
+    }
+    if (IsCandidateDigit(key)) {
+        const auto index = static_cast<std::size_t>(key - L'1');
+        return input_state_.has_pending_candidates() && replacement_range_ != nullptr &&
+               index < candidates_.size();
+    }
+    return false;
+}
+
+bool TextService::commit_letter(ITfContext* context, wchar_t letter) {
+    ITfRange* captured_range = nullptr;
+    if (!CommitAsciiLetter(context, client_id_, letter, replacement_range_, &captured_range)) {
+        return false;
+    }
+    set_replacement_range(captured_range);
+    return true;
+}
+
+bool TextService::select_candidate(ITfContext* context,
+                                   std::size_t index,
+                                   std::string_view expected_pinyin) {
+    if (replacement_range_ == nullptr || index >= candidates_.size()) {
+        return false;
+    }
+    const auto candidate = Utf8ToWide(candidates_[index].text);
+    return ReplaceCapturedPinyin(context, client_id_, replacement_range_,
+                                 std::wstring(expected_pinyin.begin(), expected_pinyin.end()),
+                                 candidate);
+}
+
+void TextService::update_candidates() {
+    candidates_.clear();
+    try {
+        if (!dictionary_loaded_) {
+            pinyin_engine_ = PinyinEngine::LoadFromTsv("assets/pinyin_mvp.tsv");
+            dictionary_loaded_ = true;
+        }
+        const auto& pending = input_state_.pending_letters();
+        if (IntentClassifier::ShouldOfferCandidates(
+                pending, pinyin_engine_.CanParse(pending), InputMode::Automatic)) {
+            candidates_ = pinyin_engine_.Lookup(pending);
+        }
+    } catch (...) {
+        // The local-only dictionary is optional while this unregistered DLL is
+        // under development; a missing file must never block normal typing.
+        dictionary_loaded_ = false;
+    }
+}
+
+void TextService::clear_candidate_state() {
+    candidates_.clear();
+    set_replacement_range(nullptr);
+}
+
+void TextService::set_replacement_range(ITfRange* range) {
+    if (replacement_range_ != nullptr) {
+        replacement_range_->Release();
+    }
+    replacement_range_ = range;
+}
+
+}  // namespace code_first_pinyin
