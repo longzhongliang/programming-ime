@@ -4,6 +4,8 @@
 #include "tsf/edit_session.h"
 
 #include <algorithm>
+#include <array>
+#include <filesystem>
 #include <string>
 #include <utility>
 
@@ -42,6 +44,25 @@ std::wstring Utf8ToWide(const std::string& value) {
         return {};
     }
     return result;
+}
+
+std::filesystem::path BundledDictionaryPath() {
+    HMODULE module = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(&BundledDictionaryPath), &module) ||
+        module == nullptr) {
+        return L"pinyin_mvp.tsv";
+    }
+
+    std::array<wchar_t, 32768> module_path{};
+    const auto length = GetModuleFileNameW(module, module_path.data(),
+                                           static_cast<DWORD>(module_path.size()));
+    if (length == 0 || length == module_path.size()) {
+        return L"pinyin_mvp.tsv";
+    }
+    return std::filesystem::path(std::wstring_view(module_path.data(), length)).parent_path() /
+           L"pinyin_mvp.tsv";
 }
 
 }  // namespace
@@ -291,7 +312,7 @@ void TextService::update_candidates() {
     bool should_show = false;
     try {
         if (!dictionary_loaded_) {
-            pinyin_engine_ = PinyinEngine::LoadFromTsv("assets/pinyin_mvp.tsv");
+            pinyin_engine_ = PinyinEngine::LoadFromTsv(BundledDictionaryPath());
             dictionary_loaded_ = true;
         }
         const auto& pending = input_state_.pending_letters();
@@ -301,7 +322,7 @@ void TextService::update_candidates() {
             candidates_ = pinyin_engine_.Lookup(pending);
         }
     } catch (...) {
-        // The local-only dictionary is optional while this unregistered DLL is
+        // The local-only dictionary is optional while this development DLL is
         // under development; a missing file must never block normal typing.
         dictionary_loaded_ = false;
     }

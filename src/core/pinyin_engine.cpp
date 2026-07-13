@@ -45,9 +45,13 @@ void SortDeduplicateAndLimit(std::vector<Candidate>& candidates, std::size_t lim
 }  // namespace
 
 PinyinEngine PinyinEngine::LoadFromTsv(const std::string& path) {
+    return LoadFromTsv(std::filesystem::path(path));
+}
+
+PinyinEngine PinyinEngine::LoadFromTsv(const std::filesystem::path& path) {
     std::ifstream file(path);
     if (!file) {
-        throw std::runtime_error("Unable to open pinyin dictionary: " + path);
+        throw std::runtime_error("Unable to open local pinyin dictionary");
     }
 
     PinyinEngine engine;

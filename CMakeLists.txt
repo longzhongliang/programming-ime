@@ -83,6 +83,26 @@ target_compile_options(code_first_pinyin_tsf
 
 set_target_properties(code_first_pinyin_tsf PROPERTIES OUTPUT_NAME "CodeFirstPinyinIme")
 
+add_custom_command(TARGET code_first_pinyin_tsf POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${CMAKE_CURRENT_SOURCE_DIR}/assets/pinyin_mvp.tsv
+        $<TARGET_FILE_DIR:code_first_pinyin_tsf>/pinyin_mvp.tsv
+)
+
+add_executable(code_first_pinyin_register
+    src/tools/profile_registration.cpp
+)
+
+target_include_directories(code_first_pinyin_register PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+
+target_link_libraries(code_first_pinyin_register PRIVATE ole32 advapi32)
+
+target_compile_options(code_first_pinyin_register
+    PRIVATE
+        $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
+        $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -Wpedantic>
+)
+
 if(MSVC)
     target_link_options(code_first_pinyin_tsf PRIVATE
         "/EXPORT:DllGetClassObject"
@@ -125,3 +145,14 @@ add_executable(candidate_ui_tests
 target_link_libraries(candidate_ui_tests PRIVATE code_first_pinyin_tsf_ui)
 
 add_test(NAME candidate_ui_tests COMMAND candidate_ui_tests)
+
+add_executable(tsf_com_activation_tests
+    tests/tsf/com_activation_tests.cpp
+)
+
+target_include_directories(tsf_com_activation_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(tsf_com_activation_tests PRIVATE ole32)
+
+add_test(NAME tsf_com_activation_tests
+    COMMAND tsf_com_activation_tests $<TARGET_FILE:code_first_pinyin_tsf>
+)

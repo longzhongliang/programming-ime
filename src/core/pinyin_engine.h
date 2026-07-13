@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <filesystem>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -15,6 +16,7 @@ struct Candidate {
 class PinyinEngine {
 public:
     [[nodiscard]] static PinyinEngine LoadFromTsv(const std::string& path);
+    [[nodiscard]] static PinyinEngine LoadFromTsv(const std::filesystem::path& path);
 
     [[nodiscard]] bool CanParse(std::string_view reading) const;
     [[nodiscard]] std::vector<Candidate> Lookup(

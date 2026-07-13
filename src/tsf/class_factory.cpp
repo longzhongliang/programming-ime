@@ -78,8 +78,7 @@ STDAPI DllGetClassObject(REFCLSID class_id, REFIID riid, void** object) {
 }
 
 STDAPI DllCanUnloadNow() {
-    // Registration and loading are not performed in this task.  Conservatively
-    // keep the DLL resident until the process exits rather than racing TSF.
+    // Keep the DLL resident until process exit rather than racing TSF teardown.
     return S_FALSE;
 }
 
