@@ -109,11 +109,17 @@ HRESULT STDMETHODCALLTYPE TextService::ActivateEx(ITfThreadMgr* thread_manager,
     thread_manager_->AddRef();
     keystroke_manager_ = keystroke_manager;
     client_id_ = client_id;
+    settings_ = settings_store_.Load();
+    candidate_ui_ = new CandidateUi(thread_manager_);
     return S_OK;
 }
 
 HRESULT STDMETHODCALLTYPE TextService::Deactivate() {
     clear_candidate_state();
+    if (candidate_ui_ != nullptr) {
+        candidate_ui_->Release();
+        candidate_ui_ = nullptr;
+    }
     (void)input_state_.Handle('\x1b');
     if (keystroke_manager_ != nullptr) {
         (void)keystroke_manager_->UnadviseKeyEventSink(client_id_);
@@ -163,6 +169,15 @@ HRESULT STDMETHODCALLTYPE TextService::OnKeyDown(ITfContext* context,
     }
     *eaten = FALSE;
     if (context == nullptr || HasCommandModifier()) {
+        return S_OK;
+    }
+
+    if (key == VK_OEM_3) {
+        settings_.input_mode = settings_.input_mode == InputMode::Automatic ? InputMode::Manual
+                                                                              : InputMode::Automatic;
+        (void)settings_store_.Save(settings_);
+        update_candidates();
+        *eaten = TRUE;
         return S_OK;
     }
 
@@ -236,6 +251,9 @@ bool TextService::can_handle_key(WPARAM key) const {
     if (IsAsciiLetter(key)) {
         return true;
     }
+    if (key == VK_OEM_3) {
+        return true;
+    }
     if (key == VK_ESCAPE) {
         return input_state_.has_pending_candidates();
     }
@@ -270,14 +288,16 @@ bool TextService::select_candidate(ITfContext* context,
 
 void TextService::update_candidates() {
     candidates_.clear();
+    bool should_show = false;
     try {
         if (!dictionary_loaded_) {
             pinyin_engine_ = PinyinEngine::LoadFromTsv("assets/pinyin_mvp.tsv");
             dictionary_loaded_ = true;
         }
         const auto& pending = input_state_.pending_letters();
-        if (IntentClassifier::ShouldOfferCandidates(
-                pending, pinyin_engine_.CanParse(pending), InputMode::Automatic)) {
+        should_show = IntentClassifier::ShouldOfferCandidates(
+            pending, pinyin_engine_.CanParse(pending), settings_.input_mode);
+        if (should_show) {
             candidates_ = pinyin_engine_.Lookup(pending);
         }
     } catch (...) {
@@ -285,10 +305,16 @@ void TextService::update_candidates() {
         // under development; a missing file must never block normal typing.
         dictionary_loaded_ = false;
     }
+    if (candidate_ui_ != nullptr) {
+        candidate_ui_->Update(should_show, candidates_);
+    }
 }
 
 void TextService::clear_candidate_state() {
     candidates_.clear();
+    if (candidate_ui_ != nullptr) {
+        candidate_ui_->Cancel();
+    }
     set_replacement_range(nullptr);
 }
 

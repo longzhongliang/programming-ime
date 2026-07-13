@@ -40,6 +40,24 @@ target_compile_options(code_first_pinyin_tsf_guard
         $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -Wpedantic>
 )
 
+add_library(code_first_pinyin_tsf_ui STATIC
+    src/tsf/candidate_ui.cpp
+    src/tsf/settings.cpp
+)
+
+target_include_directories(code_first_pinyin_tsf_ui
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_link_libraries(code_first_pinyin_tsf_ui PUBLIC ole32 oleaut32 shell32)
+
+target_compile_options(code_first_pinyin_tsf_ui
+    PRIVATE
+        $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
+        $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -Wpedantic>
+)
+
 add_library(code_first_pinyin_tsf SHARED
     src/tsf/text_service.cpp
     src/tsf/class_factory.cpp
@@ -49,6 +67,7 @@ target_link_libraries(code_first_pinyin_tsf
     PRIVATE
         code_first_pinyin_core
         code_first_pinyin_tsf_guard
+        code_first_pinyin_tsf_ui
         ole32
 )
 
@@ -98,3 +117,11 @@ add_executable(guarded_replacement_tests
 target_link_libraries(guarded_replacement_tests PRIVATE code_first_pinyin_tsf_guard)
 
 add_test(NAME guarded_replacement_tests COMMAND guarded_replacement_tests)
+
+add_executable(candidate_ui_tests
+    tests/tsf/candidate_ui_tests.cpp
+)
+
+target_link_libraries(candidate_ui_tests PRIVATE code_first_pinyin_tsf_ui)
+
+add_test(NAME candidate_ui_tests COMMAND candidate_ui_tests)

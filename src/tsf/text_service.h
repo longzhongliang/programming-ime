@@ -2,6 +2,8 @@
 
 #include "core/input_state.h"
 #include "core/pinyin_engine.h"
+#include "tsf/candidate_ui.h"
+#include "tsf/settings.h"
 
 #include <atomic>
 #include <msctf.h>
@@ -61,8 +63,11 @@ private:
     ITfKeystrokeMgr* keystroke_manager_{};
     TfClientId client_id_{TF_CLIENTID_NULL};
     ITfRange* replacement_range_{};
+    CandidateUi* candidate_ui_{};
     InputState input_state_;
     PinyinEngine pinyin_engine_;
+    SettingsStore settings_store_;
+    Settings settings_;
     bool dictionary_loaded_{false};
     std::vector<Candidate> candidates_;
 };
