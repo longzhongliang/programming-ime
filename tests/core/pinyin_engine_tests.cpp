@@ -2,6 +2,7 @@
 #include "core/pinyin_engine.h"
 
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <string_view>
 
@@ -16,12 +17,14 @@ void expect(bool condition, std::string_view expression, std::string_view test_n
     }
 }
 
-code_first_pinyin::PinyinEngine load_engine() {
-    return code_first_pinyin::PinyinEngine::LoadFromTsv("assets/pinyin_mvp.tsv");
+const code_first_pinyin::PinyinEngine& load_engine() {
+    static const auto engine = code_first_pinyin::PinyinEngine::LoadFromTsv(
+        std::filesystem::path("assets/pinyin_open_source.tsv"));
+    return engine;
 }
 
 void test_known_phrase_ranks_first() {
-    const auto engine = load_engine();
+    const auto& engine = load_engine();
     const auto candidates = engine.Lookup("nihao");
 
     const bool has_candidates = !candidates.empty();
@@ -33,14 +36,27 @@ void test_known_phrase_ranks_first() {
 }
 
 void test_invalid_reading_has_no_candidates() {
-    const auto engine = load_engine();
+    const auto& engine = load_engine();
 
     expect(!engine.CanParse("notpinyin"), "invalid reading cannot be parsed", "invalid reading");
     expect(engine.Lookup("notpinyin").empty(), "invalid reading has no candidates", "invalid reading");
 }
 
+void test_open_source_dictionary_covers_common_phrases() {
+    const auto& engine = load_engine();
+
+    const auto first_text_is = [&](std::string_view reading, std::string_view text) {
+        const auto candidates = engine.Lookup(reading);
+        return !candidates.empty() && candidates.front().text == text;
+    };
+
+    expect(first_text_is("zhongguo", "中国"), "zhongguo ranks 中国 first", "open dictionary");
+    expect(first_text_is("shurufa", "输入法"), "shurufa ranks 输入法 first", "open dictionary");
+    expect(first_text_is("wangluo", "网络"), "wangluo ranks 网络 first", "open dictionary");
+}
+
 void test_automatic_mode_rejects_code_shapes() {
-    const auto engine = load_engine();
+    const auto& engine = load_engine();
 
     expect(!code_first_pinyin::IntentClassifier::ShouldOfferCandidates(
                "getUser", true, code_first_pinyin::InputMode::Automatic),
@@ -57,7 +73,7 @@ void test_automatic_mode_rejects_code_shapes() {
 }
 
 void test_manual_mode_keeps_valid_pinyin_but_not_invalid_text() {
-    const auto engine = load_engine();
+    const auto& engine = load_engine();
 
     expect(code_first_pinyin::IntentClassifier::ShouldOfferCandidates(
                "nihao", engine.CanParse("nihao"), code_first_pinyin::InputMode::Manual),
@@ -72,6 +88,7 @@ void test_manual_mode_keeps_valid_pinyin_but_not_invalid_text() {
 int main() {
     test_known_phrase_ranks_first();
     test_invalid_reading_has_no_candidates();
+    test_open_source_dictionary_covers_common_phrases();
     test_automatic_mode_rejects_code_shapes();
     test_manual_mode_keeps_valid_pinyin_but_not_invalid_text();
 

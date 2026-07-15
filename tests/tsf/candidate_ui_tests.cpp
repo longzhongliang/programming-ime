@@ -21,7 +21,7 @@ void expect(bool condition, std::string_view expression, std::string_view test_n
 void test_low_confidence_candidates_are_not_shown() {
     code_first_pinyin::CandidateUiModel model;
 
-    model.Update(false, {L"\u4F60\u597D"});
+    model.Update(false, L"nihao", {L"\u4F60\u597D"});
 
     expect(!model.is_visible(), "low-confidence candidates stay hidden", "confidence");
     expect(model.count() == 0, "low-confidence candidates are cleared", "confidence");
@@ -33,9 +33,10 @@ void test_numbered_top_nine_candidates_are_exposed() {
         L"\u4E00", L"\u4E8C", L"\u4E09", L"\u56DB", L"\u4E94", L"\u516D", L"\u4E03",
         L"\u516B", L"\u4E5D", L"\u5341"};
 
-    model.Update(true, candidates);
+    model.Update(true, L"yiersansiwuliuqibajiu", candidates);
 
     expect(model.is_visible(), "high-confidence candidates are shown", "numbered candidates");
+    expect(model.preedit() == L"yiersansiwuliuqibajiu", "preedit is visible", "numbered candidates");
     expect(model.count() == 9, "candidate list is limited to nine", "numbered candidates");
     expect(model.display_text(0) == L"1. \u4E00", "first candidate is numbered", "numbered candidates");
     expect(model.display_text(8) == L"9. \u4E5D", "ninth candidate is numbered", "numbered candidates");
@@ -44,12 +45,13 @@ void test_numbered_top_nine_candidates_are_exposed() {
 void test_escape_clears_ui_without_changing_committed_text() {
     code_first_pinyin::CandidateUiModel model;
     std::wstring committed_text = L"nihao";
-    model.Update(true, {L"\u4F60\u597D"});
+    model.Update(true, L"nihao", {L"\u4F60\u597D"});
 
     model.Cancel();
 
     expect(!model.is_visible(), "escape hides the candidate list", "escape");
     expect(model.count() == 0, "escape clears candidates", "escape");
+    expect(model.preedit().empty(), "escape clears preedit", "escape");
     expect(committed_text == L"nihao", "escape does not change committed text", "escape");
 }
 

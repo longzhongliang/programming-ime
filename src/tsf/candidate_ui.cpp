@@ -2,15 +2,12 @@
 
 #include "tsf/guids.h"
 
-#include <algorithm>
 #include <oleauto.h>
 #include <string>
 
 namespace code_first_pinyin {
 
 namespace {
-
-constexpr std::size_t kMaximumCandidates = 9;
 
 std::wstring Utf8ToWide(const std::string& value) {
     if (value.empty()) {
@@ -30,38 +27,6 @@ std::wstring Utf8ToWide(const std::string& value) {
 }
 
 }  // namespace
-
-void CandidateUiModel::Update(bool high_confidence, const std::vector<std::wstring>& candidates) {
-    candidates_.clear();
-    if (!high_confidence) {
-        visible_ = false;
-        return;
-    }
-
-    const auto count = (std::min)(candidates.size(), kMaximumCandidates);
-    candidates_.insert(candidates_.end(), candidates.begin(), candidates.begin() + count);
-    visible_ = !candidates_.empty();
-}
-
-void CandidateUiModel::Cancel() {
-    candidates_.clear();
-    visible_ = false;
-}
-
-bool CandidateUiModel::is_visible() const noexcept {
-    return visible_;
-}
-
-std::size_t CandidateUiModel::count() const noexcept {
-    return candidates_.size();
-}
-
-std::wstring CandidateUiModel::display_text(std::size_t index) const {
-    if (index >= candidates_.size()) {
-        return {};
-    }
-    return std::to_wstring(index + 1) + L". " + candidates_[index];
-}
 
 CandidateUi::CandidateUi(ITfThreadMgr* thread_manager) {
     if (thread_manager != nullptr) {
@@ -204,7 +169,9 @@ HRESULT STDMETHODCALLTYPE CandidateUi::GetCurrentPage(UINT* page) {
     return S_OK;
 }
 
-void CandidateUi::Update(bool high_confidence, const std::vector<Candidate>& candidates) {
+void CandidateUi::Update(std::string_view preedit,
+                         bool high_confidence,
+                         const std::vector<Candidate>& candidates) {
     std::vector<std::wstring> display_candidates;
     display_candidates.reserve(candidates.size());
     for (const auto& candidate : candidates) {
@@ -213,11 +180,15 @@ void CandidateUi::Update(bool high_confidence, const std::vector<Candidate>& can
             display_candidates.push_back(text);
         }
     }
-    model_.Update(high_confidence, display_candidates);
+    model_.Update(high_confidence,
+                  std::wstring(preedit.begin(), preedit.end()),
+                  display_candidates);
     if (!model_.is_visible()) {
+        candidate_window_.Hide();
         EndUiElement();
         return;
     }
+    candidate_window_.Show(model_);
 
     if (!began_) {
         if (ui_element_manager_ == nullptr) {
@@ -235,6 +206,7 @@ void CandidateUi::Update(bool high_confidence, const std::vector<Candidate>& can
 
 void CandidateUi::Cancel() {
     model_.Cancel();
+    candidate_window_.Hide();
     EndUiElement();
 }
 

@@ -1,11 +1,12 @@
 # Code-First Pinyin IME
 
-A Windows TSF proof-of-concept for programmers: letters are committed to the editor immediately, while locally generated Pinyin candidates are shown separately. A number from `1` to `9` replaces the still-verified Pinyin range; `Tab` and code punctuation continue to the editor; `Esc` only cancels candidates.
+A Windows TSF proof-of-concept for programmers: letters are committed to the editor immediately, while locally generated Pinyin candidates are shown in a separate, non-activating popup. The popup shows the current Pinyin and up to nine rows such as `1. 中国`; pressing that number replaces the still-verified Pinyin range. `Tab` and code punctuation continue to the editor; `Esc` only cancels candidates.
 
 ## Privacy and safety
 
 - All input processing, the bundled dictionary, and settings stay on the device.
 - The IME makes no network requests and stores only the selected input mode in `%LocalAppData%\CodeFirstPinyinIme\settings.json`.
+- The runtime bundle contains one compact, approximately 2.6 MB dictionary with 108,652 entries derived from rime-ice; the full upstream repositories are not installed or loaded.
 - A candidate replacement is refused if the captured text range or adjacent caret has changed.
 - This project is currently a development MVP. Do not distribute an unsigned third-party IME.
 
@@ -19,11 +20,11 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-This produces `build\CodeFirstPinyinIme.dll`, the local dictionary beside it, and `build\code_first_pinyin_register.exe`.
+This produces `build\CodeFirstPinyinIme.dll`, `build\pinyin_open_source.tsv`, its rime-ice license/provenance, and `build\code_first_pinyin_register.exe`.
 
 ## Development registration
 
-Windows TSF registration on this machine requires elevation. The command copies the DLL, dictionary, and registration helper to `%ProgramFiles%\CodeFirstPinyinIme\dev`, then registers a Simplified Chinese TSF profile and COM server for the machine. Run it only from an **Administrator** PowerShell prompt.
+Windows TSF registration on this machine requires elevation. The command unregisters and removes any previous development bundle, copies only the current DLL, compact dictionary, notices, and registration helper to a versioned directory below `%ProgramFiles%\CodeFirstPinyinIme`, then registers a Simplified Chinese TSF profile and COM server for the machine. Versioned directories allow a safe refresh when an editor still has the previous in-process DLL loaded; all unlocked old dictionary and helper files are deleted immediately. Run it only from an **Administrator** PowerShell prompt.
 
 ```powershell
 PowerShell -ExecutionPolicy Bypass -File .\scripts\register-dev.ps1 -Action Install
@@ -39,11 +40,15 @@ If Windows rejects an unsigned development IME, use the uninstall command above 
 
 ## Behavior
 
-- Type ASCII letters: the letters enter the editor immediately; valid, high-confidence Pinyin exposes up to nine numbered candidates.
+- Type ASCII letters: the letters enter the editor immediately; valid Pinyin opens a visible popup with the Pinyin on top and up to nine numbered Chinese candidates below it.
 - Press `1`–`9`: a replacement occurs only while the pinyin text and caret still match the captured TSF range.
 - Press `Tab` or code punctuation: the editor handles it normally and candidates are cleared.
 - Press `Esc`: candidates are cleared without changing editor text.
 - Press backtick: toggle automatic/manual candidate mode. The setting stays local.
+
+## Open-source dictionary
+
+The bundled dictionary is a deterministic compact derivative of [rime-ice](https://github.com/iDvel/rime-ice), pinned to the revision documented in [third_party/rime-ice/SOURCE.md](third_party/rime-ice/SOURCE.md). It contains the 100,000 highest-frequency base entries plus the complete 8105-character table. rime-ice and the derivative are GPL-3.0-only; see [docs/third-party-notices.md](docs/third-party-notices.md) and [third_party/rime-ice/LICENSE](third_party/rime-ice/LICENSE).
 
 ## WiX package
 

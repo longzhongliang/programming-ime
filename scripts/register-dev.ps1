@@ -8,10 +8,18 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$installRoot = Join-Path $env:ProgramFiles 'CodeFirstPinyinIme\dev'
+$installBase = Join-Path $env:ProgramFiles 'CodeFirstPinyinIme'
+$installRoot = Join-Path $installBase 'dev-0.2.0'
+$obsoleteInstallRoots = @(
+    (Join-Path $installBase 'dev')
+)
 $dllName = 'CodeFirstPinyinIme.dll'
-$dictionaryName = 'pinyin_mvp.tsv'
+$dictionaryName = 'pinyin_open_source.tsv'
 $helperName = 'code_first_pinyin_register.exe'
+$noticeFiles = @(
+    'third_party\rime-ice\LICENSE',
+    'third_party\rime-ice\SOURCE.md'
+)
 
 function Invoke-UnregisterHelper {
     param([string]$Root)
@@ -22,6 +30,29 @@ function Invoke-UnregisterHelper {
         if ($LASTEXITCODE -ne 0) {
             throw "The TSF unregister helper failed with exit code $LASTEXITCODE."
         }
+    }
+}
+
+function Remove-InstallRoot {
+    param(
+        [string]$Root,
+        [switch]$AllowLockedDll
+    )
+
+    try {
+        Remove-Item -LiteralPath $Root -Recurse -Force
+    }
+    catch {
+        if (-not $AllowLockedDll) {
+            throw
+        }
+
+        # An in-proc TSF DLL remains mapped until every host process exits.
+        # Remove all other stale data now and retry the directory on the next refresh.
+        Get-ChildItem -LiteralPath $Root -Recurse -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -ne $dllName } |
+            Remove-Item -Force -ErrorAction SilentlyContinue
+        Write-Warning "An obsolete DLL is still loaded by a Windows process and remains temporarily at $Root. Close or restart its host, then run this script again to remove it."
     }
 }
 
@@ -36,13 +67,17 @@ if (-not $WhatIfPreference -and -not (Test-IsElevated)) {
 }
 
 if ($Action -eq 'Uninstall') {
-    if (-not (Test-Path -LiteralPath $installRoot)) {
+    $candidateRoots = @($installRoot) + $obsoleteInstallRoots
+    $installedRoots = @($candidateRoots | Where-Object { Test-Path -LiteralPath $_ })
+    if ($installedRoots.Count -eq 0) {
         Write-Host 'Code-First Pinyin IME development files are not installed.'
         return
     }
-    if ($PSCmdlet.ShouldProcess($installRoot, 'Unregister and remove development IME files')) {
-        Invoke-UnregisterHelper $installRoot
-        Remove-Item -LiteralPath $installRoot -Recurse -Force
+    if ($PSCmdlet.ShouldProcess($installBase, 'Unregister and remove development IME files')) {
+        foreach ($root in $installedRoots) {
+            Invoke-UnregisterHelper $root
+            Remove-InstallRoot $root -AllowLockedDll
+        }
         Write-Host 'Code-First Pinyin IME development registration removed from this machine.'
     }
     return
@@ -55,14 +90,31 @@ foreach ($file in $requiredFiles) {
         throw "Required build output is missing: $(Join-Path $sourceRoot $file). Run the CMake build first."
     }
 }
+foreach ($file in $noticeFiles) {
+    if (-not (Test-Path -LiteralPath (Join-Path $sourceRoot $file) -PathType Leaf)) {
+        throw "Required third-party notice is missing: $(Join-Path $sourceRoot $file). Run the CMake build first."
+    }
+}
 
 if ($PSCmdlet.ShouldProcess($installRoot, 'Install and register development IME for this machine')) {
+    foreach ($obsoleteRoot in $obsoleteInstallRoots) {
+        if (Test-Path -LiteralPath $obsoleteRoot) {
+            Invoke-UnregisterHelper $obsoleteRoot
+            Remove-InstallRoot $obsoleteRoot -AllowLockedDll
+        }
+    }
     if (Test-Path -LiteralPath $installRoot) {
         Invoke-UnregisterHelper $installRoot
+        Remove-InstallRoot $installRoot
     }
     New-Item -ItemType Directory -Path $installRoot -Force | Out-Null
     foreach ($file in $requiredFiles) {
         Copy-Item -LiteralPath (Join-Path $sourceRoot $file) -Destination (Join-Path $installRoot $file) -Force
+    }
+    foreach ($file in $noticeFiles) {
+        $destination = Join-Path $installRoot $file
+        New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+        Copy-Item -LiteralPath (Join-Path $sourceRoot $file) -Destination $destination -Force
     }
 
     $helper = Join-Path $installRoot $helperName

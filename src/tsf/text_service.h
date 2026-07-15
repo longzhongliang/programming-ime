@@ -54,7 +54,7 @@ private:
     [[nodiscard]] bool select_candidate(ITfContext* context,
                                         std::size_t index,
                                         std::string_view expected_pinyin);
-    void update_candidates();
+    void update_candidates(ITfContext* context);
     void clear_candidate_state();
     void set_replacement_range(ITfRange* range);
 

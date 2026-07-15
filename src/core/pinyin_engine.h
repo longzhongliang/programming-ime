@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <string_view>
@@ -10,7 +11,7 @@ namespace code_first_pinyin {
 
 struct Candidate {
     std::string text;
-    int score{};
+    std::int64_t score{};
 };
 
 class PinyinEngine {
@@ -26,10 +27,11 @@ private:
     struct Entry {
         std::string reading;
         std::string text;
-        int weight{};
+        std::int64_t weight{};
     };
 
     std::vector<Entry> entries_;
+    std::size_t maximum_reading_length_{};
 };
 
 }  // namespace code_first_pinyin

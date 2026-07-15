@@ -42,6 +42,7 @@ target_compile_options(code_first_pinyin_tsf_guard
 
 add_library(code_first_pinyin_tsf_ui STATIC
     src/tsf/candidate_ui.cpp
+    src/tsf/candidate_window.cpp
     src/tsf/settings.cpp
 )
 
@@ -50,7 +51,7 @@ target_include_directories(code_first_pinyin_tsf_ui
         ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
-target_link_libraries(code_first_pinyin_tsf_ui PUBLIC ole32 oleaut32 shell32)
+target_link_libraries(code_first_pinyin_tsf_ui PUBLIC ole32 oleaut32 shell32 user32 gdi32)
 
 target_compile_options(code_first_pinyin_tsf_ui
     PRIVATE
@@ -84,9 +85,19 @@ target_compile_options(code_first_pinyin_tsf
 set_target_properties(code_first_pinyin_tsf PROPERTIES OUTPUT_NAME "CodeFirstPinyinIme")
 
 add_custom_command(TARGET code_first_pinyin_tsf POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        ${CMAKE_CURRENT_SOURCE_DIR}/assets/pinyin_mvp.tsv
+    COMMAND ${CMAKE_COMMAND} -E rm -f
         $<TARGET_FILE_DIR:code_first_pinyin_tsf>/pinyin_mvp.tsv
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${CMAKE_CURRENT_SOURCE_DIR}/assets/pinyin_open_source.tsv
+        $<TARGET_FILE_DIR:code_first_pinyin_tsf>/pinyin_open_source.tsv
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+        $<TARGET_FILE_DIR:code_first_pinyin_tsf>/third_party/rime-ice
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${CMAKE_CURRENT_SOURCE_DIR}/third_party/rime-ice/LICENSE
+        $<TARGET_FILE_DIR:code_first_pinyin_tsf>/third_party/rime-ice/LICENSE
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${CMAKE_CURRENT_SOURCE_DIR}/third_party/rime-ice/SOURCE.md
+        $<TARGET_FILE_DIR:code_first_pinyin_tsf>/third_party/rime-ice/SOURCE.md
 )
 
 add_executable(code_first_pinyin_register

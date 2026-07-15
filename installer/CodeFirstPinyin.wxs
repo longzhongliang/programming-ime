@@ -1,5 +1,5 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="Code-First Pinyin IME" Manufacturer="Code-First Pinyin" Version="0.1.0" UpgradeCode="{47F48E74-2818-47C5-98D6-F8D0C6850D65}" Scope="perMachine">
+  <Package Name="Code-First Pinyin IME" Manufacturer="Code-First Pinyin" Version="0.2.0" UpgradeCode="{47F48E74-2818-47C5-98D6-F8D0C6850D65}" Scope="perMachine">
     <MajorUpgrade DowngradeErrorMessage="A newer version of Code-First Pinyin IME is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
@@ -7,14 +7,23 @@
       <Directory Id="InstallFolder" Name="CodeFirstPinyinIme">
         <Component Id="ImeFiles" Guid="{151B4BE3-CA62-4455-AD9E-733E6A42C006}">
           <File Id="ImeDll" Source="$(var.BuildDirectory)\CodeFirstPinyinIme.dll" KeyPath="yes" />
-          <File Id="Dictionary" Source="$(var.BuildDirectory)\pinyin_mvp.tsv" />
+          <File Id="Dictionary" Source="$(var.BuildDirectory)\pinyin_open_source.tsv" />
           <File Id="RegistrationTool" Source="$(var.BuildDirectory)\code_first_pinyin_register.exe" />
         </Component>
+        <Directory Id="ThirdPartyFolder" Name="third_party">
+          <Directory Id="RimeIceFolder" Name="rime-ice">
+            <Component Id="RimeIceNotices" Guid="{3886445E-19F9-456B-9311-2B34FB0E9401}">
+              <File Id="RimeIceLicense" Source="$(var.BuildDirectory)\third_party\rime-ice\LICENSE" KeyPath="yes" />
+              <File Id="RimeIceSource" Source="$(var.BuildDirectory)\third_party\rime-ice\SOURCE.md" />
+            </Component>
+          </Directory>
+        </Directory>
       </Directory>
     </StandardDirectory>
 
     <Feature Id="MainFeature" Title="Code-First Pinyin IME" Level="1">
       <ComponentRef Id="ImeFiles" />
+      <ComponentRef Id="RimeIceNotices" />
     </Feature>
 
     <CustomAction Id="RegisterProfile" FileRef="RegistrationTool" ExeCommand="register &quot;[#ImeDll]&quot;" Execute="deferred" Impersonate="no" Return="check" />

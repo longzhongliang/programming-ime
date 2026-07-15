@@ -52,17 +52,17 @@ std::filesystem::path BundledDictionaryPath() {
                                 GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                             reinterpret_cast<LPCWSTR>(&BundledDictionaryPath), &module) ||
         module == nullptr) {
-        return L"pinyin_mvp.tsv";
+        return L"pinyin_open_source.tsv";
     }
 
     std::array<wchar_t, 32768> module_path{};
     const auto length = GetModuleFileNameW(module, module_path.data(),
                                            static_cast<DWORD>(module_path.size()));
     if (length == 0 || length == module_path.size()) {
-        return L"pinyin_mvp.tsv";
+        return L"pinyin_open_source.tsv";
     }
     return std::filesystem::path(std::wstring_view(module_path.data(), length)).parent_path() /
-           L"pinyin_mvp.tsv";
+           L"pinyin_open_source.tsv";
 }
 
 }  // namespace
@@ -197,7 +197,7 @@ HRESULT STDMETHODCALLTYPE TextService::OnKeyDown(ITfContext* context,
         settings_.input_mode = settings_.input_mode == InputMode::Automatic ? InputMode::Manual
                                                                               : InputMode::Automatic;
         (void)settings_store_.Save(settings_);
-        update_candidates();
+        update_candidates(context);
         *eaten = TRUE;
         return S_OK;
     }
@@ -208,7 +208,7 @@ HRESULT STDMETHODCALLTYPE TextService::OnKeyDown(ITfContext* context,
             return S_OK;
         }
         (void)input_state_.Handle(static_cast<char>(letter));
-        update_candidates();
+        update_candidates(context);
         *eaten = TRUE;
         return S_OK;
     }
@@ -307,7 +307,7 @@ bool TextService::select_candidate(ITfContext* context,
                                  candidate);
 }
 
-void TextService::update_candidates() {
+void TextService::update_candidates(ITfContext* /* context */) {
     candidates_.clear();
     bool should_show = false;
     try {
@@ -327,7 +327,7 @@ void TextService::update_candidates() {
         dictionary_loaded_ = false;
     }
     if (candidate_ui_ != nullptr) {
-        candidate_ui_->Update(should_show, candidates_);
+        candidate_ui_->Update(input_state_.pending_letters(), should_show, candidates_);
     }
 }
 

@@ -9,7 +9,8 @@
 
 | Host | Scenario | Expected result | Status |
 | --- | --- | --- | --- |
-| Notepad | Type `nihao`, select `1` | ASCII is committed immediately; candidate `你好` replaces only the unchanged range | Pending manual registration |
+| Notepad | Type `nihao`, select `1` | Popup visibly shows `nihao` and numbered candidates; `你好` replaces only the unchanged range | Registered; pending manual interaction |
+| Notepad | Type `zhongguo`, `shurufa`, `wangluo` | Popup offers common words such as `中国`, `输入法`, and `网络`, not only the original demo entry | Registered; pending manual interaction |
 | Notepad | Type `ni`, move caret, press `1` | No replacement; digit reaches the editor | Pending manual registration |
 | VS Code | Type code then `Tab` | Editor completion receives `Tab`; stale candidates clear | Pending manual registration |
 | Visual Studio | Type `foo_bar`, `Esc` | Code-like text has no automatic candidates; `Esc` changes no editor text | Pending manual registration |
@@ -18,7 +19,7 @@
 
 ## Automated evidence
 
-The current build runs four CTest executables: input-state, Pinyin engine, guarded replacement, and candidate UI/settings. The automated suite verifies that stale text/caret ranges reject replacements and that candidate UI state never changes committed text.
+The current build runs five CTest executables: input-state, Pinyin engine, guarded replacement, candidate UI/settings, and TSF COM activation. The automated suite verifies common open-source dictionary entries, numbered candidate state, stale-range rejection, and DLL activation.
 
 ## Recovery
 
@@ -28,4 +29,4 @@ If the profile does not load, run:
 PowerShell -ExecutionPolicy Bypass -File .\scripts\register-dev.ps1 -Action Uninstall
 ```
 
-Then restart the affected editor. The script deletes only `%ProgramFiles%\CodeFirstPinyinIme\dev` and the matching TSF profile/CLSID.
+Then restart the affected editor. The script deletes only Code-First Pinyin development directories below `%ProgramFiles%\CodeFirstPinyinIme` and the matching TSF profile/CLSID. A DLL currently mapped by a host is left temporarily until that host exits; running the script again removes it.
