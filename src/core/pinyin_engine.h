@@ -20,6 +20,7 @@ public:
     [[nodiscard]] static PinyinEngine LoadFromTsv(const std::filesystem::path& path);
 
     [[nodiscard]] bool CanParse(std::string_view reading) const;
+    [[nodiscard]] bool HasReadingPrefix(std::string_view reading) const;
     [[nodiscard]] std::vector<Candidate> Lookup(
         std::string_view reading, std::size_t limit = 9) const;
 

@@ -9,16 +9,19 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $installBase = Join-Path $env:ProgramFiles 'CodeFirstPinyinIme'
-$installRoot = Join-Path $installBase 'dev-0.2.0'
+$installRoot = Join-Path $installBase 'dev-0.3.0'
 $obsoleteInstallRoots = @(
-    (Join-Path $installBase 'dev')
+    (Join-Path $installBase 'dev'),
+    (Join-Path $installBase 'dev-0.2.0')
 )
 $dllName = 'CodeFirstPinyinIme.dll'
 $dictionaryName = 'pinyin_open_source.tsv'
 $helperName = 'code_first_pinyin_register.exe'
 $noticeFiles = @(
     'third_party\rime-ice\LICENSE',
-    'third_party\rime-ice\SOURCE.md'
+    'third_party\rime-ice\SOURCE.md',
+    'third_party\microsoft-sample-ime\LICENSE',
+    'third_party\microsoft-sample-ime\SOURCE.md'
 )
 
 function Invoke-UnregisterHelper {

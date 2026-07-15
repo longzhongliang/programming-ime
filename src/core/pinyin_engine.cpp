@@ -102,6 +102,16 @@ bool PinyinEngine::CanParse(std::string_view reading) const {
     return !Lookup(reading, 1).empty();
 }
 
+bool PinyinEngine::HasReadingPrefix(std::string_view reading) const {
+    if (!IsLowerAsciiReading(reading)) {
+        return false;
+    }
+    const auto entry = std::lower_bound(
+        entries_.begin(), entries_.end(), reading,
+        [](const Entry& candidate, std::string_view value) { return candidate.reading < value; });
+    return entry != entries_.end() && entry->reading.starts_with(reading);
+}
+
 std::vector<Candidate> PinyinEngine::Lookup(
     std::string_view reading, std::size_t limit) const {
     if (!IsLowerAsciiReading(reading) || limit == 0) {

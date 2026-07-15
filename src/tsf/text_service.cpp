@@ -307,19 +307,29 @@ bool TextService::select_candidate(ITfContext* context,
                                  candidate);
 }
 
-void TextService::update_candidates(ITfContext* /* context */) {
+void TextService::update_candidates(ITfContext* context) {
     candidates_.clear();
     bool should_show = false;
+    CandidateWindowAnchor anchor{};
     try {
         if (!dictionary_loaded_) {
             pinyin_engine_ = PinyinEngine::LoadFromTsv(BundledDictionaryPath());
             dictionary_loaded_ = true;
         }
         const auto& pending = input_state_.pending_letters();
+        const bool has_prefix = pinyin_engine_.HasReadingPrefix(pending);
+        auto available = pinyin_engine_.Lookup(pending);
         should_show = IntentClassifier::ShouldOfferCandidates(
-            pending, pinyin_engine_.CanParse(pending), settings_.input_mode);
+            pending, has_prefix || !available.empty(), settings_.input_mode);
         if (should_show) {
-            candidates_ = pinyin_engine_.Lookup(pending);
+            if (IntentClassifier::ShouldOfferCandidates(
+                    pending, !available.empty(), settings_.input_mode)) {
+                candidates_ = std::move(available);
+            }
+            TextRangeExtent extent{};
+            if (GetTextRangeExtent(context, client_id_, replacement_range_, &extent)) {
+                anchor = CandidateWindowAnchor{extent.rectangle, extent.owner, extent.valid};
+            }
         }
     } catch (...) {
         // The local-only dictionary is optional while this development DLL is
@@ -327,7 +337,7 @@ void TextService::update_candidates(ITfContext* /* context */) {
         dictionary_loaded_ = false;
     }
     if (candidate_ui_ != nullptr) {
-        candidate_ui_->Update(input_state_.pending_letters(), should_show, candidates_);
+        candidate_ui_->Update(input_state_.pending_letters(), should_show, candidates_, anchor);
     }
 }
 

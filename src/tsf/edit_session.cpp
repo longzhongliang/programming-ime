@@ -197,6 +197,51 @@ private:
     HRESULT result_{E_FAIL};
 };
 
+class TextExtentEditSession final : public EditSessionBase {
+public:
+    TextExtentEditSession(ITfContext* context, ITfRange* range)
+        : EditSessionBase(context), range_(range) {
+        range_->AddRef();
+    }
+
+    ~TextExtentEditSession() override { range_->Release(); }
+
+    HRESULT STDMETHODCALLTYPE DoEditSession(TfEditCookie edit_cookie) override {
+        ITfContextView* view = nullptr;
+        result_ = context_->GetActiveView(&view);
+        if (FAILED(result_) || view == nullptr) {
+            if (view != nullptr) {
+                view->Release();
+            }
+            return result_;
+        }
+
+        BOOL clipped = FALSE;
+        RECT rectangle{};
+        result_ = view->GetTextExt(edit_cookie, range_, &rectangle, &clipped);
+        if (SUCCEEDED(result_)) {
+            HWND owner = nullptr;
+            if (FAILED(view->GetWnd(&owner)) || owner == nullptr) {
+                owner = GetFocus();
+            }
+            if (owner == nullptr) {
+                owner = GetForegroundWindow();
+            }
+            extent_ = TextRangeExtent{rectangle, owner, true};
+        }
+        view->Release();
+        return result_;
+    }
+
+    [[nodiscard]] bool succeeded() const { return SUCCEEDED(result_) && extent_.valid; }
+    [[nodiscard]] const TextRangeExtent& extent() const { return extent_; }
+
+private:
+    ITfRange* range_;
+    TextRangeExtent extent_{};
+    HRESULT result_{E_FAIL};
+};
+
 template <typename Session>
 bool RunWriteSession(ITfContext* context, TfClientId client_id, Session* session) {
     HRESULT session_result = E_FAIL;
@@ -243,6 +288,28 @@ bool ReplaceCapturedPinyin(ITfContext* context,
     const bool replaced = completed && session->replaced();
     session->Release();
     return replaced;
+}
+
+bool GetTextRangeExtent(ITfContext* context,
+                        TfClientId client_id,
+                        ITfRange* captured_range,
+                        TextRangeExtent* extent) {
+    if (context == nullptr || captured_range == nullptr || extent == nullptr) {
+        return false;
+    }
+    *extent = {};
+
+    auto* session = new TextExtentEditSession(context, captured_range);
+    HRESULT session_result = E_FAIL;
+    const auto request_result = context->RequestEditSession(
+        client_id, session, TF_ES_SYNC | TF_ES_READ, &session_result);
+    const bool completed = SUCCEEDED(request_result) && SUCCEEDED(session_result) &&
+                           session->succeeded();
+    if (completed) {
+        *extent = session->extent();
+    }
+    session->Release();
+    return completed;
 }
 
 #endif

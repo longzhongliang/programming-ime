@@ -27,6 +27,16 @@ void test_low_confidence_candidates_are_not_shown() {
     expect(model.count() == 0, "low-confidence candidates are cleared", "confidence");
 }
 
+void test_partial_preedit_is_visible_before_candidates_exist() {
+    code_first_pinyin::CandidateUiModel model;
+
+    model.Update(true, L"nih", {});
+
+    expect(model.is_visible(), "plausible partial preedit is shown", "partial preedit");
+    expect(model.preedit() == L"nih", "partial preedit text is preserved", "partial preedit");
+    expect(model.count() == 0, "partial preedit has no selectable candidates", "partial preedit");
+}
+
 void test_numbered_top_nine_candidates_are_exposed() {
     code_first_pinyin::CandidateUiModel model;
     std::vector<std::wstring> candidates{
@@ -38,8 +48,8 @@ void test_numbered_top_nine_candidates_are_exposed() {
     expect(model.is_visible(), "high-confidence candidates are shown", "numbered candidates");
     expect(model.preedit() == L"yiersansiwuliuqibajiu", "preedit is visible", "numbered candidates");
     expect(model.count() == 9, "candidate list is limited to nine", "numbered candidates");
-    expect(model.display_text(0) == L"1. \u4E00", "first candidate is numbered", "numbered candidates");
-    expect(model.display_text(8) == L"9. \u4E5D", "ninth candidate is numbered", "numbered candidates");
+    expect(model.display_text(0) == L"1  \u4E00", "first candidate is numbered", "numbered candidates");
+    expect(model.display_text(8) == L"9  \u4E5D", "ninth candidate is numbered", "numbered candidates");
 }
 
 void test_escape_clears_ui_without_changing_committed_text() {
@@ -74,6 +84,7 @@ void test_mode_settings_round_trip_as_local_json() {
 
 int main() {
     test_low_confidence_candidates_are_not_shown();
+    test_partial_preedit_is_visible_before_candidates_exist();
     test_numbered_top_nine_candidates_are_exposed();
     test_escape_clears_ui_without_changing_committed_text();
     test_mode_settings_round_trip_as_local_json();

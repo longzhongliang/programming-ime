@@ -45,6 +45,19 @@ namespace code_first_pinyin {
                                           std::wstring_view expected_pinyin,
                                           std::wstring_view candidate);
 
+struct TextRangeExtent {
+    RECT rectangle{};
+    HWND owner{};
+    bool valid{false};
+};
+
+// Reads screen coordinates for an existing protected range. Failure only
+// affects popup placement and never changes or deletes editor text.
+[[nodiscard]] bool GetTextRangeExtent(ITfContext* context,
+                                      TfClientId client_id,
+                                      ITfRange* captured_range,
+                                      TextRangeExtent* extent);
+
 }  // namespace code_first_pinyin
 
 #endif

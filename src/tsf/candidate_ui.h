@@ -37,8 +37,9 @@ public:
     HRESULT STDMETHODCALLTYPE GetCurrentPage(UINT* page) override;
 
     void Update(std::string_view preedit,
-                bool high_confidence,
-                const std::vector<Candidate>& candidates);
+                bool show_preedit,
+                const std::vector<Candidate>& candidates,
+                CandidateWindowAnchor anchor = {});
     void Cancel();
 
 private:

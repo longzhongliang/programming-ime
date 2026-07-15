@@ -1,6 +1,6 @@
 # Code-First Pinyin IME
 
-A Windows TSF proof-of-concept for programmers: letters are committed to the editor immediately, while locally generated Pinyin candidates are shown in a separate, non-activating popup. The popup shows the current Pinyin and up to nine rows such as `1. 中国`; pressing that number replaces the still-verified Pinyin range. `Tab` and code punctuation continue to the editor; `Esc` only cancels candidates.
+A Windows TSF proof-of-concept for programmers: letters are committed to the editor immediately, while locally generated Pinyin candidates are shown in a separate, non-activating popup. The popup shows the current Pinyin and up to nine horizontal choices such as `1 中国  2 中果`; pressing that number replaces the still-verified Pinyin range. `Tab` and code punctuation continue to the editor; `Esc` only cancels candidates.
 
 ## Privacy and safety
 
@@ -20,7 +20,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-This produces `build\CodeFirstPinyinIme.dll`, `build\pinyin_open_source.tsv`, its rime-ice license/provenance, and `build\code_first_pinyin_register.exe`.
+This produces `build\CodeFirstPinyinIme.dll`, `build\pinyin_open_source.tsv`, third-party license/provenance files, `build\code_first_pinyin_register.exe`, and the non-installing `build\candidate_window_demo.exe`.
 
 ## Development registration
 
@@ -40,7 +40,7 @@ If Windows rejects an unsigned development IME, use the uninstall command above 
 
 ## Behavior
 
-- Type ASCII letters: the letters enter the editor immediately; valid Pinyin opens a visible popup with the Pinyin on top and up to nine numbered Chinese candidates below it.
+- Type ASCII letters: the letters enter the editor immediately; a plausible Pinyin prefix opens a visible popup from the first letter, with the Pinyin on top and up to nine numbered Chinese candidates in one horizontal row.
 - Press `1`–`9`: a replacement occurs only while the pinyin text and caret still match the captured TSF range.
 - Press `Tab` or code punctuation: the editor handles it normally and candidates are cleared.
 - Press `Esc`: candidates are cleared without changing editor text.
@@ -49,6 +49,18 @@ If Windows rejects an unsigned development IME, use the uninstall command above 
 ## Open-source dictionary
 
 The bundled dictionary is a deterministic compact derivative of [rime-ice](https://github.com/iDvel/rime-ice), pinned to the revision documented in [third_party/rime-ice/SOURCE.md](third_party/rime-ice/SOURCE.md). It contains the 100,000 highest-frequency base entries plus the complete 8105-character table. rime-ice and the derivative are GPL-3.0-only; see [docs/third-party-notices.md](docs/third-party-notices.md) and [third_party/rime-ice/LICENSE](third_party/rime-ice/LICENSE).
+
+TSF placement and UI-element lifecycle patterns are adapted from Microsoft's MIT-licensed Windows classic SampleIME; see [third_party/microsoft-sample-ime/SOURCE.md](third_party/microsoft-sample-ime/SOURCE.md). Microsoft Pinyin itself is not open source and no Microsoft Pinyin product code is included.
+
+## Candidate-window demo
+
+To inspect the horizontal popup without installing or registering an IME, run:
+
+```powershell
+.\build\candidate_window_demo.exe 8000
+```
+
+The optional argument is the display duration in milliseconds.
 
 ## WiX package
 

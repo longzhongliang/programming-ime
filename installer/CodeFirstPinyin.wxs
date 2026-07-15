@@ -1,5 +1,5 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="Code-First Pinyin IME" Manufacturer="Code-First Pinyin" Version="0.2.0" UpgradeCode="{47F48E74-2818-47C5-98D6-F8D0C6850D65}" Scope="perMachine">
+  <Package Name="Code-First Pinyin IME" Manufacturer="Code-First Pinyin" Version="0.3.0" UpgradeCode="{47F48E74-2818-47C5-98D6-F8D0C6850D65}" Scope="perMachine">
     <MajorUpgrade DowngradeErrorMessage="A newer version of Code-First Pinyin IME is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
@@ -17,6 +17,12 @@
               <File Id="RimeIceSource" Source="$(var.BuildDirectory)\third_party\rime-ice\SOURCE.md" />
             </Component>
           </Directory>
+          <Directory Id="MicrosoftSampleImeFolder" Name="microsoft-sample-ime">
+            <Component Id="MicrosoftSampleImeNotices" Guid="{47AD467A-84CD-4D28-9816-3D545C2D0065}">
+              <File Id="MicrosoftSampleImeLicense" Source="$(var.BuildDirectory)\third_party\microsoft-sample-ime\LICENSE" KeyPath="yes" />
+              <File Id="MicrosoftSampleImeSource" Source="$(var.BuildDirectory)\third_party\microsoft-sample-ime\SOURCE.md" />
+            </Component>
+          </Directory>
         </Directory>
       </Directory>
     </StandardDirectory>
@@ -24,6 +30,7 @@
     <Feature Id="MainFeature" Title="Code-First Pinyin IME" Level="1">
       <ComponentRef Id="ImeFiles" />
       <ComponentRef Id="RimeIceNotices" />
+      <ComponentRef Id="MicrosoftSampleImeNotices" />
     </Feature>
 
     <CustomAction Id="RegisterProfile" FileRef="RegistrationTool" ExeCommand="register &quot;[#ImeDll]&quot;" Execute="deferred" Impersonate="no" Return="check" />

@@ -98,6 +98,14 @@ add_custom_command(TARGET code_first_pinyin_tsf POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         ${CMAKE_CURRENT_SOURCE_DIR}/third_party/rime-ice/SOURCE.md
         $<TARGET_FILE_DIR:code_first_pinyin_tsf>/third_party/rime-ice/SOURCE.md
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+        $<TARGET_FILE_DIR:code_first_pinyin_tsf>/third_party/microsoft-sample-ime
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${CMAKE_CURRENT_SOURCE_DIR}/third_party/microsoft-sample-ime/LICENSE
+        $<TARGET_FILE_DIR:code_first_pinyin_tsf>/third_party/microsoft-sample-ime/LICENSE
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${CMAKE_CURRENT_SOURCE_DIR}/third_party/microsoft-sample-ime/SOURCE.md
+        $<TARGET_FILE_DIR:code_first_pinyin_tsf>/third_party/microsoft-sample-ime/SOURCE.md
 )
 
 add_executable(code_first_pinyin_register
@@ -156,6 +164,20 @@ add_executable(candidate_ui_tests
 target_link_libraries(candidate_ui_tests PRIVATE code_first_pinyin_tsf_ui)
 
 add_test(NAME candidate_ui_tests COMMAND candidate_ui_tests)
+
+add_executable(candidate_window_tests
+    tests/tsf/candidate_window_tests.cpp
+)
+
+target_link_libraries(candidate_window_tests PRIVATE code_first_pinyin_tsf_ui)
+
+add_test(NAME candidate_window_tests COMMAND candidate_window_tests)
+
+add_executable(candidate_window_demo WIN32
+    tools/candidate_window_demo.cpp
+)
+
+target_link_libraries(candidate_window_demo PRIVATE code_first_pinyin_tsf_ui)
 
 add_executable(tsf_com_activation_tests
     tests/tsf/com_activation_tests.cpp

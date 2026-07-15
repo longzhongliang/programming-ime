@@ -42,6 +42,18 @@ void test_invalid_reading_has_no_candidates() {
     expect(engine.Lookup("notpinyin").empty(), "invalid reading has no candidates", "invalid reading");
 }
 
+void test_partial_readings_are_recognized_without_becoming_candidates() {
+    const auto& engine = load_engine();
+
+    expect(engine.HasReadingPrefix("n"), "first letter is a plausible prefix", "reading prefix");
+    expect(engine.HasReadingPrefix("nih"), "partial nihao is a plausible prefix", "reading prefix");
+    expect(engine.HasReadingPrefix("zhongg"), "partial zhongguo is plausible", "reading prefix");
+    expect(!engine.HasReadingPrefix("getuser"), "code-like token is not a dictionary prefix", "reading prefix");
+    expect(engine.Lookup("nih").empty(), "partial prefix is not selectable yet", "reading prefix");
+    expect(engine.CanParse("ninihao"),
+           "segmented reading remains selectable without a full phrase entry", "reading prefix");
+}
+
 void test_open_source_dictionary_covers_common_phrases() {
     const auto& engine = load_engine();
 
@@ -88,6 +100,7 @@ void test_manual_mode_keeps_valid_pinyin_but_not_invalid_text() {
 int main() {
     test_known_phrase_ranks_first();
     test_invalid_reading_has_no_candidates();
+    test_partial_readings_are_recognized_without_becoming_candidates();
     test_open_source_dictionary_covers_common_phrases();
     test_automatic_mode_rejects_code_shapes();
     test_manual_mode_keeps_valid_pinyin_but_not_invalid_text();
