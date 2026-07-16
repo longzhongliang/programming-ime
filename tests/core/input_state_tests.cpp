@@ -29,6 +29,40 @@ void test_letters_accumulate_and_request_candidates() {
     expect(state.has_pending_candidates(), "candidate state is active", "letters");
 }
 
+void test_shift_and_caps_lock_resolve_windows_letter_case() {
+    expect(code_first_pinyin::ResolveAsciiLetter('A', false, false) == 'a',
+           "plain letter is lowercase", "letter case");
+    expect(code_first_pinyin::ResolveAsciiLetter('A', true, false) == 'A',
+           "Shift produces uppercase", "letter case");
+    expect(code_first_pinyin::ResolveAsciiLetter('A', false, true) == 'A',
+           "Caps Lock produces uppercase", "letter case");
+    expect(code_first_pinyin::ResolveAsciiLetter('A', true, true) == 'a',
+           "Shift reverses Caps Lock", "letter case");
+}
+
+void test_uppercase_starts_code_sequence_without_candidates() {
+    code_first_pinyin::InputState state;
+
+    const auto uppercase = state.Handle('N');
+
+    expect(uppercase.action == code_first_pinyin::InputAction::PassThrough,
+           "uppercase is treated as code", "uppercase code sequence");
+    expect(state.pending_letters().empty(),
+           "uppercase is excluded from Pinyin", "uppercase code sequence");
+    expect(!state.has_pending_candidates(),
+           "uppercase does not activate candidates", "uppercase code sequence");
+
+    const auto suffix = state.Handle('i');
+    expect(suffix.action == code_first_pinyin::InputAction::PassThrough,
+           "lowercase suffix remains code", "uppercase code sequence");
+    expect(!state.has_pending_candidates(),
+           "lowercase code suffix cannot activate numeric replacement", "uppercase code sequence");
+
+    const auto digit = state.Handle('1');
+    expect(digit.action == code_first_pinyin::InputAction::PassThrough,
+           "digit cannot replace an uppercase code sequence", "uppercase code sequence");
+}
+
 void test_escape_cancels_without_committing() {
     code_first_pinyin::InputState state;
     (void)state.Handle('n');
@@ -85,6 +119,8 @@ void test_digit_selects_candidate_only_while_candidates_are_active() {
 
 int main() {
     test_letters_accumulate_and_request_candidates();
+    test_shift_and_caps_lock_resolve_windows_letter_case();
+    test_uppercase_starts_code_sequence_without_candidates();
     test_escape_cancels_without_committing();
     test_code_symbol_passes_through_and_ends_candidates();
     test_tab_is_never_intercepted();

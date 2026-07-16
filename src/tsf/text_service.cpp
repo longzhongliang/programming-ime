@@ -21,12 +21,16 @@ bool IsCandidateDigit(WPARAM key) {
     return key >= L'1' && key <= L'9';
 }
 
-wchar_t LowerAscii(WPARAM key) {
-    return static_cast<wchar_t>(key - L'A' + L'a');
-}
-
 bool HasCommandModifier() {
     return (GetKeyState(VK_CONTROL) & 0x8000) != 0 || (GetKeyState(VK_MENU) & 0x8000) != 0;
+}
+
+bool IsShiftPressed() {
+    return (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+}
+
+bool IsCapsLockOn() {
+    return (GetKeyState(VK_CAPITAL) & 0x0001) != 0;
 }
 
 std::wstring Utf8ToWide(const std::string& value) {
@@ -203,12 +207,19 @@ HRESULT STDMETHODCALLTYPE TextService::OnKeyDown(ITfContext* context,
     }
 
     if (IsAsciiLetter(key)) {
-        const auto letter = LowerAscii(key);
-        if (!commit_letter(context, letter)) {
+        const auto letter = ResolveAsciiLetter(
+            static_cast<char>(key), IsShiftPressed(), IsCapsLockOn());
+        if (!commit_letter(context, static_cast<wchar_t>(letter))) {
             return S_OK;
         }
-        (void)input_state_.Handle(static_cast<char>(letter));
-        update_candidates(context);
+        const auto result = input_state_.Handle(letter);
+        if (result.action == InputAction::RefreshCandidates) {
+            update_candidates(context);
+        } else {
+            // Uppercase starts a code sequence. Release the captured range so
+            // neither it nor its lowercase suffix can be selected by a digit.
+            clear_candidate_state();
+        }
         *eaten = TRUE;
         return S_OK;
     }

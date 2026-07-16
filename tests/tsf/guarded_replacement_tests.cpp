@@ -87,6 +87,17 @@ void test_editor_rejection_leaves_text_unchanged() {
     expect(range.replacement_attempts() == 1, "one guarded replace attempt", "editor rejection");
 }
 
+void test_uppercase_code_range_rejects_lowercase_suffix_replacement() {
+    FakeReplacementRange range(L"Nih");
+
+    const auto replaced = code_first_pinyin::ReplaceIfUnchanged(range, L"ih", L"已");
+
+    expect(!replaced, "mixed-case protected text is rejected", "uppercase code range");
+    expect(range.text() == L"Nih", "uppercase code text is retained", "uppercase code range");
+    expect(range.replacement_attempts() == 0,
+           "mismatched uppercase range is never modified", "uppercase code range");
+}
+
 }  // namespace
 
 int main() {
@@ -94,6 +105,7 @@ int main() {
     test_text_change_rejects_without_deletion();
     test_caret_change_rejects_without_deletion();
     test_editor_rejection_leaves_text_unchanged();
+    test_uppercase_code_range_rejects_lowercase_suffix_replacement();
 
     if (failures == 0) {
         std::cout << "All guarded-replacement tests passed.\n";

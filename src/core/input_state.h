@@ -5,6 +5,13 @@
 
 namespace code_first_pinyin {
 
+// Windows reports alphabetic virtual keys as 'A' through 'Z' regardless of
+// modifiers. Resolve the character without consulting global keyboard state so
+// all Shift/Caps Lock combinations remain directly unit-testable.
+[[nodiscard]] char ResolveAsciiLetter(char virtual_key,
+                                      bool shift_pressed,
+                                      bool caps_lock_on) noexcept;
+
 enum class InputAction {
     PassThrough,
     RefreshCandidates,
@@ -27,6 +34,7 @@ public:
 private:
     std::string pending_letters_;
     bool has_pending_candidates_{false};
+    bool code_sequence_active_{false};
 };
 
 }  // namespace code_first_pinyin
