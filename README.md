@@ -1,4 +1,4 @@
-# Code-First Pinyin IME
+# 编程输入法
 
 A Windows TSF proof-of-concept for programmers: letters are committed to the editor immediately, while locally generated Pinyin candidates are shown in a separate, non-activating popup. The popup shows the current Pinyin and up to nine horizontal choices such as `1 中国  2 中果`; pressing that number replaces the still-verified Pinyin range. `Tab` and code punctuation continue to the editor; `Esc` only cancels candidates.
 
