@@ -410,10 +410,7 @@ void TextService::show_current_candidates(ITfContext* context, bool show_preedit
     if (GetTextRangeExtent(context, client_id_, replacement_range_, &extent)) {
         anchor = CandidateWindowAnchor{extent.rectangle, extent.owner, extent.valid};
     }
-    candidate_ui_->Update(input_state_.pending_letters(), show_preedit, candidates_,
-                          candidate_page_state_.current_page,
-                          candidate_page_state_.has_previous(),
-                          candidate_page_state_.has_next, anchor);
+    candidate_ui_->Update(input_state_.pending_letters(), show_preedit, candidates_, anchor);
 }
 
 void TextService::clear_candidate_state() {

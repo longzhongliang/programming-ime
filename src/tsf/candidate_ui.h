@@ -39,9 +39,6 @@ public:
     void Update(std::string_view preedit,
                 bool show_preedit,
                 const std::vector<Candidate>& candidates,
-                std::size_t current_page = 0,
-                bool has_previous = false,
-                bool has_next = false,
                 CandidateWindowAnchor anchor = {});
     void Cancel();
 

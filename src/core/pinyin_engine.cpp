@@ -6,6 +6,7 @@
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <unordered_set>
 #include <utility>
 
 namespace code_first_pinyin {
@@ -32,11 +33,12 @@ void SortDeduplicateAndLimit(std::vector<Candidate>& candidates, std::size_t lim
 
     std::vector<Candidate> unique;
     unique.reserve(std::min(candidates.size(), limit));
+    std::unordered_set<std::string> seen_text;
+    seen_text.reserve(candidates.size());
     for (const auto& candidate : candidates) {
-        const auto duplicate = std::find_if(unique.begin(), unique.end(), [&](const Candidate& prior) {
-            return prior.text == candidate.text;
-        });
-        if (duplicate == unique.end()) {
+        // Candidates are already sorted, so the first insertion preserves the
+        // public score/text ordering while avoiding quadratic duplicate scans.
+        if (seen_text.insert(candidate.text).second) {
             unique.push_back(candidate);
             if (unique.size() == limit) {
                 break;
