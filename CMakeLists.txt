@@ -7,6 +7,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(code_first_pinyin_core STATIC
+    src/core/candidate_paging.cpp
     src/core/input_state.cpp
     src/core/intent_classifier.cpp
     src/core/pinyin_engine.cpp
@@ -137,6 +138,14 @@ target_link_libraries(input_state_tests PRIVATE code_first_pinyin_core)
 
 enable_testing()
 add_test(NAME input_state_tests COMMAND input_state_tests)
+
+add_executable(candidate_paging_tests
+    tests/core/candidate_paging_tests.cpp
+)
+
+target_link_libraries(candidate_paging_tests PRIVATE code_first_pinyin_core)
+
+add_test(NAME candidate_paging_tests COMMAND candidate_paging_tests)
 
 add_executable(pinyin_engine_tests
     tests/core/pinyin_engine_tests.cpp

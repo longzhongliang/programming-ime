@@ -3,6 +3,8 @@
 
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <filesystem>
 #include <iostream>
 #include <string_view>
 
@@ -95,6 +97,46 @@ void test_manual_mode_keeps_valid_pinyin_but_not_invalid_text() {
            "manual mode rejects invalid pinyin", "manual classifier");
 }
 
+void test_cursor_returns_stable_second_page_and_ends() {
+    const auto dictionary = std::filesystem::temp_directory_path() / "code_first_pinyin_cursor_test.tsv";
+    {
+        std::ofstream file(dictionary);
+        file << "a\tcharlie\t10\n";
+        file << "a\talpha\t20\n";
+        file << "a\tbeta\t20\n";
+        file << "a\talpha\t1\n";
+        file << "a\tdelta\t5\n";
+    }
+    const auto engine = code_first_pinyin::PinyinEngine::LoadFromTsv(dictionary);
+    std::filesystem::remove(dictionary);
+
+    auto cursor = engine.StartLookup("a");
+    const auto first = cursor.NextPage(2);
+    const auto second = cursor.NextPage(2);
+    const auto previous = cursor.PreviousPage();
+    const auto resumed = cursor.NextPage(2);
+    const auto exhausted = cursor.NextPage(2);
+
+    expect(first.candidates.size() == 2, "first page has two candidates", "cursor paging");
+    expect(first.candidates.size() == 2 && first.candidates[0].text == "alpha" &&
+               first.candidates[1].text == "beta",
+           "score ties use stable text ordering", "cursor paging");
+    expect(first.has_more, "first page reports a following page", "cursor paging");
+    expect(second.candidates.size() == 2, "second page contains remaining candidates", "cursor paging");
+    expect(second.candidates.size() == 2 && second.candidates[0].text == "charlie" &&
+               second.candidates[1].text == "delta",
+           "second page continues without duplicates", "cursor paging");
+    expect(!second.has_more, "last page reports termination", "cursor paging");
+    expect(previous.candidates.size() == 2 && previous.candidates[0].text == "alpha" &&
+               previous.has_more,
+           "previous page is available without a new lookup", "cursor paging");
+    expect(resumed.candidates.size() == 2 && resumed.candidates[0].text == "charlie" &&
+               !resumed.has_more,
+           "forward navigation reuses the stable cursor page", "cursor paging");
+    expect(exhausted.candidates.empty() && !exhausted.has_more,
+           "cursor remains terminated after the last page", "cursor paging");
+}
+
 }  // namespace
 
 int main() {
@@ -104,6 +146,7 @@ int main() {
     test_open_source_dictionary_covers_common_phrases();
     test_automatic_mode_rejects_code_shapes();
     test_manual_mode_keeps_valid_pinyin_but_not_invalid_text();
+    test_cursor_returns_stable_second_page_and_ends();
 
     if (failures == 0) {
         std::cout << "All pinyin-engine tests passed.\n";
