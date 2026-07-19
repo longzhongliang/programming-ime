@@ -24,7 +24,7 @@ This produces `build\CodeFirstPinyinIme.dll`, `build\pinyin_open_source.tsv`, th
 
 ## Development registration
 
-Windows TSF registration on this machine requires elevation. The command unregisters and removes any previous development bundle, copies only the current DLL, compact dictionary, notices, and registration helper to a versioned directory below `%ProgramFiles%\CodeFirstPinyinIme`, then registers a Simplified Chinese TSF profile and COM server for the machine. Versioned directories allow a safe refresh when an editor still has the previous in-process DLL loaded; all unlocked old dictionary and helper files are deleted immediately. Run it only from an **Administrator** PowerShell prompt.
+Windows TSF registration on this machine requires elevation. The command replaces only the machine-wide TSF/COM registration, copies the current DLL, compact dictionary, notices, and registration helper to a new versioned directory below `%ProgramFiles%\CodeFirstPinyinIme`, then registers a Simplified Chinese TSF profile and COM server for the machine. Earlier versioned directories are retained for rollback, so a DLL mapped by an editor is never overwritten or deleted during an upgrade. Run it only from an **Administrator** PowerShell prompt.
 
 ```powershell
 PowerShell -ExecutionPolicy Bypass -File .\scripts\register-dev.ps1 -Action Install
