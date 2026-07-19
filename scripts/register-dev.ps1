@@ -9,12 +9,13 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $installBase = Join-Path $env:ProgramFiles 'CodeFirstPinyinIme'
-$installRoot = Join-Path $installBase 'dev-0.4.0'
+$installRoot = Join-Path $installBase 'dev-0.4.1'
 $priorInstallRoots = @(
     (Join-Path $installBase 'dev'),
     (Join-Path $installBase 'dev-0.2.0'),
     (Join-Path $installBase 'dev-0.3.0'),
-    (Join-Path $installBase 'dev-0.3.1')
+    (Join-Path $installBase 'dev-0.3.1'),
+    (Join-Path $installBase 'dev-0.4.0')
 )
 $dllName = 'CodeFirstPinyinIme.dll'
 $dictionaryName = 'pinyin_open_source.tsv'
