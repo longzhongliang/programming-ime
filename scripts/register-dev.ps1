@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Stop'
 
 $installBase = Join-Path $env:ProgramFiles 'CodeFirstPinyinIme'
 $installRoot = Join-Path $installBase 'dev-0.4.0'
-$obsoleteInstallRoots = @(
+$priorInstallRoots = @(
     (Join-Path $installBase 'dev'),
     (Join-Path $installBase 'dev-0.2.0'),
     (Join-Path $installBase 'dev-0.3.0'),
@@ -72,7 +72,7 @@ if (-not $WhatIfPreference -and -not (Test-IsElevated)) {
 }
 
 if ($Action -eq 'Uninstall') {
-    $candidateRoots = @($installRoot) + $obsoleteInstallRoots
+    $candidateRoots = @($installRoot) + $priorInstallRoots
     $installedRoots = @($candidateRoots | Where-Object { Test-Path -LiteralPath $_ })
     if ($installedRoots.Count -eq 0) {
         Write-Host 'Code-First Pinyin IME development files are not installed.'
@@ -102,10 +102,11 @@ foreach ($file in $noticeFiles) {
 }
 
 if ($PSCmdlet.ShouldProcess($installRoot, 'Install and register development IME for this machine')) {
-    foreach ($obsoleteRoot in $obsoleteInstallRoots) {
-        if (Test-Path -LiteralPath $obsoleteRoot) {
-            Invoke-UnregisterHelper $obsoleteRoot
-            Remove-InstallRoot $obsoleteRoot -AllowLockedDll
+    # Keep each prior versioned directory intact for rollback.  Only the one
+    # machine-wide TSF registration is replaced by the new version below.
+    foreach ($priorRoot in $priorInstallRoots) {
+        if (Test-Path -LiteralPath $priorRoot) {
+            Invoke-UnregisterHelper $priorRoot
         }
     }
     if (Test-Path -LiteralPath $installRoot) {
