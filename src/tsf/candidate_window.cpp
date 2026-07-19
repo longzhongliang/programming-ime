@@ -93,13 +93,9 @@ struct CandidateWindow::Snapshot {
 
 void CandidateWindowModel::Update(bool show_preedit,
                                   std::wstring preedit,
-                                  const std::vector<std::wstring>& candidates,
-                                  std::size_t current_page,
-                                  bool has_previous,
-                                  bool has_next) {
+                                  const std::vector<std::wstring>& candidates) {
     preedit_.clear();
     candidates_.clear();
-    page_status_.clear();
     if (!show_preedit || preedit.empty()) {
         visible_ = false;
         return;
@@ -108,20 +104,12 @@ void CandidateWindowModel::Update(bool show_preedit,
     const auto count = (std::min)(candidates.size(), kMaximumCandidates);
     preedit_ = std::move(preedit);
     candidates_.insert(candidates_.end(), candidates.begin(), candidates.begin() + count);
-    page_status_ = L"第 " + std::to_wstring(current_page + 1) + L" 页";
-    if (has_previous) {
-        page_status_ += L"  - 上一页";
-    }
-    if (has_next) {
-        page_status_ += L"  + 下一页";
-    }
     visible_ = true;
 }
 
 void CandidateWindowModel::Cancel() {
     preedit_.clear();
     candidates_.clear();
-    page_status_.clear();
     visible_ = false;
 }
 
@@ -147,10 +135,6 @@ std::wstring CandidateWindowModel::display_text(std::size_t index) const {
         return {};
     }
     return std::to_wstring(index + 1) + L"  " + candidates_[index];
-}
-
-const std::wstring& CandidateWindowModel::page_status() const noexcept {
-    return page_status_;
 }
 
 CandidateWindow::CandidateWindow() {
@@ -389,12 +373,6 @@ void CandidateWindow::Paint() {
                   DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
         left += candidate_width + kCandidateGap;
     }
-    const int footer_top = candidate_top + candidate_height + kRowGap;
-    SetTextColor(dc, RGB(96, 98, 102));
-    RECT footer_rect{kOuterPadding, footer_top, client.right - kOuterPadding,
-                     footer_top + candidate_height + 2};
-    DrawTextW(dc, model_.page_status().c_str(), -1, &footer_rect,
-              DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
     SelectObject(dc, old_font);
     EndPaint(window_, &paint);
 }
@@ -436,7 +414,6 @@ void CandidateWindow::PositionAndResize() {
             }
         }
         width = (std::max)(width, candidate_width);
-        width = (std::max)(width, TextWidth(dc, model_.page_status()) + 2 * kOuterPadding);
         SelectObject(dc, old_font);
         ReleaseDC(window_, dc);
     }
@@ -447,7 +424,7 @@ void CandidateWindow::PositionAndResize() {
     const int maximum_width =
         (std::max)(kMinimumWidth, work_right - work_left - 2 * kScreenMargin);
     width = (std::min)(width, maximum_width);
-    const int height = 2 * kOuterPadding + preedit_height + 2 * kRowGap + 2 * candidate_height + 2;
+    const int height = 2 * kOuterPadding + preedit_height + kRowGap + candidate_height + 2;
 
     int left = (std::max)(work_left + kScreenMargin,
                           (std::min)(static_cast<int>(origin.x), work_right - kScreenMargin - width));

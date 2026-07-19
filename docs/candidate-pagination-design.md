@@ -33,10 +33,11 @@ snapshot: it neither commits nor replaces the protected editor range.
 
 ## UI
 
-The existing horizontal popup keeps a single candidate row and adds a footer
-such as `第 2 页  - 上一页  + 下一页`. The TSF candidate UI reports a single
-current page because it intentionally exposes only the current page to host
-UI services.
+The existing horizontal popup keeps a single compact candidate row. Page
+navigation remains available through `+` and `-` without on-window labels, so
+those symbols retain their normal code-editor meaning outside candidate input.
+The TSF candidate UI reports a single current page because it intentionally
+exposes only the current page to host UI services.
 
 ## Safety
 
