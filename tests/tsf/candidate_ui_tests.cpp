@@ -52,6 +52,14 @@ void test_numbered_top_nine_candidates_are_exposed() {
     expect(model.display_text(8) == L"9  \u4E5D", "ninth candidate is numbered", "numbered candidates");
 }
 
+void test_page_status_exposes_navigation_hint() {
+    code_first_pinyin::CandidateUiModel model;
+    model.Update(true, L"ni", {L"你"}, 1, true, true);
+
+    expect(model.page_status() == L"第 2 页  - 上一页  + 下一页",
+           "second page status includes both navigation hints", "page status");
+}
+
 void test_escape_clears_ui_without_changing_committed_text() {
     code_first_pinyin::CandidateUiModel model;
     std::wstring committed_text = L"nihao";
@@ -86,6 +94,7 @@ int main() {
     test_low_confidence_candidates_are_not_shown();
     test_partial_preedit_is_visible_before_candidates_exist();
     test_numbered_top_nine_candidates_are_exposed();
+    test_page_status_exposes_navigation_hint();
     test_escape_clears_ui_without_changing_committed_text();
     test_mode_settings_round_trip_as_local_json();
 

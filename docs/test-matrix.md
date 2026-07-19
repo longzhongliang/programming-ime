@@ -12,6 +12,8 @@
 | Non-installing demo | Run `build\candidate_window_demo.exe 8000` | A light, non-activating popup shows `nihao` and numbered candidates in one horizontal row | Automated HWND lifecycle plus manual visual check |
 | Notepad | Type `nihao`, select `1` | Popup visibly shows `nihao` and horizontal numbered candidates; `你好` replaces only the unchanged range | Registered; pending manual interaction |
 | Notepad | Type `n`, then `nih` | Popup appears from the first plausible prefix even before a selectable candidate exists | Pending manual registration |
+| Notepad | Enter a reading with 10+ candidates, press `+`, `-`, keypad `+`, keypad `-` | Horizontal popup changes only its nine-item page and shows `第 N 页` navigation hints; first/last boundaries do not type a symbol or wrap | Pending manual registration |
+| Notepad | On page 2, press `1`--`9` | The matching candidate from page 2 replaces only the unchanged Pinyin range | Pending manual registration |
 | Notepad | Type `zhongguo`, `shurufa`, `wangluo` | Popup offers common words such as `中国`, `输入法`, and `网络`, not only the original demo entry | Registered; pending manual interaction |
 | Notepad | Type `ni`, move caret, press `1` | No replacement; digit reaches the editor | Pending manual registration |
 | VS Code | Type code then `Tab` | Editor completion receives `Tab`; stale candidates clear | Pending manual registration |
@@ -21,7 +23,7 @@
 
 ## Automated evidence
 
-The current build runs six CTest executables: input-state, Pinyin engine, guarded replacement, candidate UI/settings, real candidate-window lifecycle, and TSF COM activation. The automated suite verifies common open-source dictionary entries, partial prefixes, numbered candidate state, a dedicated popup thread, horizontal window geometry, stale-range rejection, and DLL activation.
+The current build runs seven CTest executables: input-state, pure candidate paging, Pinyin engine cursor, guarded replacement, candidate UI/settings, real candidate-window lifecycle, and TSF COM activation. The automated suite verifies stable second-page results and termination, boundary key decisions and current-page digit mapping, page-status text, common dictionary entries, partial prefixes, stale-range rejection, letter-case handling, and DLL activation.
 
 ## Recovery
 

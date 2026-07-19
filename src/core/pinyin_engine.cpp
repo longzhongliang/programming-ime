@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <charconv>
 #include <fstream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -46,6 +47,47 @@ void SortDeduplicateAndLimit(std::vector<Candidate>& candidates, std::size_t lim
 }
 
 }  // namespace
+
+PinyinCandidateCursor::PinyinCandidateCursor(std::vector<Candidate> candidates)
+    : candidates_(std::move(candidates)) {}
+
+CandidatePage PinyinCandidateCursor::NextPage(std::size_t page_size) {
+    if (page_size == 0 || (page_size_ != 0 && page_size != page_size_)) {
+        return {};
+    }
+    if (page_size_ == 0) {
+        page_size_ = page_size;
+    }
+    if (!pages_.empty() && current_page_ + 1 < pages_.size()) {
+        ++current_page_;
+        auto page = pages_[current_page_];
+        page.has_more = current_page_ + 1 < pages_.size() || next_index_ < candidates_.size();
+        return page;
+    }
+    if (next_index_ >= candidates_.size()) {
+        return {};
+    }
+    const auto page_count = (std::min)(page_size, candidates_.size() - next_index_);
+    const auto end = next_index_ + page_count;
+    CandidatePage page;
+    page.candidates.assign(candidates_.begin() + static_cast<std::ptrdiff_t>(next_index_),
+                           candidates_.begin() + static_cast<std::ptrdiff_t>(end));
+    next_index_ = end;
+    page.has_more = next_index_ < candidates_.size();
+    pages_.push_back(page);
+    current_page_ = pages_.size() - 1;
+    return page;
+}
+
+CandidatePage PinyinCandidateCursor::PreviousPage() {
+    if (pages_.empty() || current_page_ == 0) {
+        return {};
+    }
+    --current_page_;
+    auto page = pages_[current_page_];
+    page.has_more = true;
+    return page;
+}
 
 PinyinEngine PinyinEngine::LoadFromTsv(const std::string& path) {
     return LoadFromTsv(std::filesystem::path(path));
@@ -99,7 +141,8 @@ PinyinEngine PinyinEngine::LoadFromTsv(const std::filesystem::path& path) {
 }
 
 bool PinyinEngine::CanParse(std::string_view reading) const {
-    return !Lookup(reading, 1).empty();
+    auto cursor = StartLookup(reading);
+    return !cursor.NextPage(1).candidates.empty();
 }
 
 bool PinyinEngine::HasReadingPrefix(std::string_view reading) const {
@@ -114,7 +157,15 @@ bool PinyinEngine::HasReadingPrefix(std::string_view reading) const {
 
 std::vector<Candidate> PinyinEngine::Lookup(
     std::string_view reading, std::size_t limit) const {
-    if (!IsLowerAsciiReading(reading) || limit == 0) {
+    return StartLookup(reading).NextPage(limit).candidates;
+}
+
+PinyinCandidateCursor PinyinEngine::StartLookup(std::string_view reading) const {
+    return PinyinCandidateCursor(BuildCandidates(reading));
+}
+
+std::vector<Candidate> PinyinEngine::BuildCandidates(std::string_view reading) const {
+    if (!IsLowerAsciiReading(reading)) {
         return {};
     }
 
@@ -149,13 +200,15 @@ std::vector<Candidate> PinyinEngine::Lookup(
                         {path.text + entry->text, path.score + entry->weight + exact_bonus});
                 }
             }
-            // Keep intermediate combinatorics bounded while retaining stable ranking.
-            SortDeduplicateAndLimit(paths[end], limit * 4);
+            // A cursor retains one stable ranking snapshot. Do not truncate an
+            // intermediate path merely because the caller currently displays
+            // one page; later pages must be reachable without a re-query.
+            SortDeduplicateAndLimit(paths[end], (std::numeric_limits<std::size_t>::max)());
         }
     }
 
     auto candidates = std::move(paths.back());
-    SortDeduplicateAndLimit(candidates, limit);
+    SortDeduplicateAndLimit(candidates, (std::numeric_limits<std::size_t>::max)());
     return candidates;
 }
 

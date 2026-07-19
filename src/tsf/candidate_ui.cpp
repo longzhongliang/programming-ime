@@ -172,6 +172,9 @@ HRESULT STDMETHODCALLTYPE CandidateUi::GetCurrentPage(UINT* page) {
 void CandidateUi::Update(std::string_view preedit,
                          bool show_preedit,
                          const std::vector<Candidate>& candidates,
+                         std::size_t current_page,
+                         bool has_previous,
+                         bool has_next,
                          CandidateWindowAnchor anchor) {
     std::vector<std::wstring> display_candidates;
     display_candidates.reserve(candidates.size());
@@ -183,7 +186,7 @@ void CandidateUi::Update(std::string_view preedit,
     }
     model_.Update(show_preedit,
                   std::wstring(preedit.begin(), preedit.end()),
-                  display_candidates);
+                  display_candidates, current_page, has_previous, has_next);
     if (!model_.is_visible()) {
         candidate_window_.Hide();
         EndUiElement();

@@ -1,11 +1,13 @@
 #pragma once
 
+#include "core/candidate_paging.h"
 #include "core/input_state.h"
 #include "core/pinyin_engine.h"
 #include "tsf/candidate_ui.h"
 #include "tsf/settings.h"
 
 #include <atomic>
+#include <memory>
 #include <msctf.h>
 #include <string>
 #include <vector>
@@ -54,6 +56,8 @@ private:
     [[nodiscard]] bool select_candidate(ITfContext* context,
                                         std::size_t index,
                                         std::string_view expected_pinyin);
+    void change_candidate_page(ITfContext* context, CandidatePageAction action);
+    void show_current_candidates(ITfContext* context, bool show_preedit);
     void update_candidates(ITfContext* context);
     void clear_candidate_state();
     void set_replacement_range(ITfRange* range);
@@ -70,6 +74,9 @@ private:
     Settings settings_;
     bool dictionary_loaded_{false};
     std::vector<Candidate> candidates_;
+    std::unique_ptr<PinyinCandidateCursor> candidate_cursor_;
+    CandidatePageState candidate_page_state_;
+    bool candidate_navigation_active_{false};
 };
 
 }  // namespace code_first_pinyin

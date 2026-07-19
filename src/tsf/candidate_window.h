@@ -16,7 +16,10 @@ class CandidateWindowModel {
 public:
     void Update(bool show_preedit,
                 std::wstring preedit,
-                const std::vector<std::wstring>& candidates);
+                const std::vector<std::wstring>& candidates,
+                std::size_t current_page = 0,
+                bool has_previous = false,
+                bool has_next = false);
     void Cancel();
 
     [[nodiscard]] bool is_visible() const noexcept;
@@ -24,10 +27,12 @@ public:
     [[nodiscard]] const std::wstring& preedit() const noexcept;
     [[nodiscard]] const std::wstring& candidate_text(std::size_t index) const;
     [[nodiscard]] std::wstring display_text(std::size_t index) const;
+    [[nodiscard]] const std::wstring& page_status() const noexcept;
 
 private:
     std::wstring preedit_;
     std::vector<std::wstring> candidates_;
+    std::wstring page_status_;
     bool visible_{false};
 };
 
