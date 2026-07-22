@@ -9,12 +9,16 @@ only the current page; it never requests a fixed top-N result set.
 ## Engine contract
 
 `PinyinEngine::StartLookup(reading)` creates a `PinyinCandidateCursor` for one
-immutable reading. `NextPage(page_size)` returns the next contiguous ranked
-page and a `has_more` flag. The cursor owns its ranking snapshot and advances
-only after a page is returned, so repeated calls neither re-run lookup nor
-change the order. Candidates are sorted by score descending, then UTF-8 text
-ascending, and duplicate text is removed before paging.
+immutable reading. The cursor builds a small reading lattice, then performs an
+exact best-first K-path search. `NextPage(page_size)` expands only enough states
+to return the next contiguous ranked page plus one look-ahead candidate for the
+`has_more` flag. It never materializes the full Cartesian product of segmented
+readings. Candidates are sorted by score descending, then UTF-8 text ascending,
+and duplicate text is suppressed across pages.
 
+Each frontier state carries the best possible score and lexical completion of
+its suffix. This preserves global stable ordering, including score ties, while
+keeping synchronous work proportional to the pages actually consumed.
 `Lookup(reading, limit)` remains a compatibility convenience wrapper over a
 fresh cursor. The UI uses only the cursor API.
 
