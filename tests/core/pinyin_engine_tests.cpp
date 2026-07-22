@@ -4,7 +4,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <filesystem>
+#include <iomanip>
 #include <iostream>
 #include <string_view>
 
@@ -137,6 +137,44 @@ void test_cursor_returns_stable_second_page_and_ends() {
            "cursor remains terminated after the last page", "cursor paging");
 }
 
+void test_first_page_does_not_materialize_cartesian_product() {
+    const auto dictionary =
+        std::filesystem::temp_directory_path() / "code_first_pinyin_lazy_cursor_test.tsv";
+    {
+        std::ofstream file(dictionary);
+        for (int index = 0; index < 1000; ++index) {
+            file << "a\tA" << std::setw(4) << std::setfill('0') << index << "\t10\n";
+            file << "b\tB" << std::setw(4) << std::setfill('0') << index << "\t10\n";
+        }
+    }
+    const auto engine = code_first_pinyin::PinyinEngine::LoadFromTsv(dictionary);
+    std::filesystem::remove(dictionary);
+
+    auto cursor = engine.StartLookup("ab");
+    const auto first = cursor.NextPage(9);
+    const auto second = cursor.NextPage(9);
+
+    expect(first.candidates.size() == 9, "first page is filled", "lazy cursor");
+    expect(!first.candidates.empty() && first.candidates.front().text == "A0000B0000",
+           "equal-score paths retain lexical ordering", "lazy cursor");
+    expect(first.has_more, "large search reports another page", "lazy cursor");
+    expect(!second.candidates.empty() && second.candidates.front().text == "A0000B0009",
+           "second page continues the exact lexical order", "lazy cursor");
+    expect(cursor.explored_state_count() <= 64,
+           "two pages expand bounded states instead of one million products",
+           "lazy cursor");
+}
+
+void test_reported_nihao_typing_sequence_stays_bounded() {
+    const auto& engine = load_engine();
+    for (const auto reading : {"n", "ni", "nih", "niha", "nihao"}) {
+        auto cursor = engine.StartLookup(reading);
+        (void)cursor.NextPage(9);
+        expect(cursor.explored_state_count() <= 2048,
+               "each nihao prefix has bounded synchronous search work", "nihao responsiveness");
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -147,6 +185,8 @@ int main() {
     test_automatic_mode_rejects_code_shapes();
     test_manual_mode_keeps_valid_pinyin_but_not_invalid_text();
     test_cursor_returns_stable_second_page_and_ends();
+    test_first_page_does_not_materialize_cartesian_product();
+    test_reported_nihao_typing_sequence_stays_bounded();
 
     if (failures == 0) {
         std::cout << "All pinyin-engine tests passed.\n";

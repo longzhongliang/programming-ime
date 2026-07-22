@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -21,16 +22,24 @@ struct CandidatePage {
 
 class PinyinCandidateCursor {
 public:
+    PinyinCandidateCursor(PinyinCandidateCursor&&) noexcept;
+    PinyinCandidateCursor& operator=(PinyinCandidateCursor&&) noexcept;
+    ~PinyinCandidateCursor();
+
+    PinyinCandidateCursor(const PinyinCandidateCursor&) = delete;
+    PinyinCandidateCursor& operator=(const PinyinCandidateCursor&) = delete;
+
     [[nodiscard]] CandidatePage NextPage(std::size_t page_size);
     [[nodiscard]] CandidatePage PreviousPage();
+    [[nodiscard]] std::size_t explored_state_count() const noexcept;
 
 private:
     friend class PinyinEngine;
-    explicit PinyinCandidateCursor(std::vector<Candidate> candidates);
+    struct Search;
+    explicit PinyinCandidateCursor(std::unique_ptr<Search> search);
 
-    std::vector<Candidate> candidates_;
+    std::unique_ptr<Search> search_;
     std::vector<CandidatePage> pages_;
-    std::size_t next_index_{};
     std::size_t current_page_{};
     std::size_t page_size_{};
 };
@@ -55,8 +64,6 @@ private:
 
     std::vector<Entry> entries_;
     std::size_t maximum_reading_length_{};
-
-    [[nodiscard]] std::vector<Candidate> BuildCandidates(std::string_view reading) const;
 };
 
 }  // namespace code_first_pinyin
